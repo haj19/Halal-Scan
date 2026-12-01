@@ -102,7 +102,9 @@ a{color:var(--g)}
         <button class="btn pri" id="snap">Snap label</button>
       </div>
       <input type="file" id="photo" accept="image/*" capture="environment" hidden>
-      <p class="meta" style="margin:8px 0 0">Snap label: take a clear, close photo of the ingredients list (and the halal logo if it's on the same side).</p>
+      <input type="file" id="gallery" accept="image/*" hidden>
+      <div class="row" style="margin-top:10px"><button class="btn" id="pickGallery">🖼️ Photo from gallery</button></div>
+      <p class="meta" style="margin:8px 0 0">Snap label or choose a photo: use a clear, close photo of the ingredients list (and the halal logo if it's on the same side).</p>
       <label class="chk"><input type="checkbox" id="jp"> Label is in Japanese (原材料)</label>
       <div class="row">
         <input type="search" id="code" inputmode="numeric" placeholder="…or type barcode number" style="flex:2">
@@ -424,7 +426,8 @@ let ocr=null,ocrLang='';
 try{$('#jp').checked=localStorage.getItem('halalscan.jp')==='1'}catch(_){}
 $('#jp').addEventListener('change',()=>{try{localStorage.setItem('halalscan.jp',$('#jp').checked?'1':'0')}catch(_){}});
 $('#snap').addEventListener('click',async()=>{await stopCam();$('#photo').click();});
-$('#photo').addEventListener('change',async e=>{
+$('#pickGallery').addEventListener('click',async()=>{await stopCam();$('#gallery').click();});
+const onPhoto=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const url=URL.createObjectURL(f);
   $('#finder').querySelector(':scope>img')?.remove();
@@ -455,7 +458,9 @@ $('#photo').addEventListener('change',async e=>{
     render({name:'Label photo',text,found,status:worst(found),barcode:code,logo:'',ocr:true,note:logo});
   }catch(err){status('Couldn’t read that photo. Try again in better light.');}
   finally{$('#snap').disabled=false;$('#cam').disabled=false;}
-});
+};
+$('#photo').addEventListener('change',onPhoto);
+$('#gallery').addEventListener('change',onPhoto);
 // Keep the part from "ingredients" onward if present; fix common OCR slips in E-numbers
 function cleanIngr(t){
   const m=t.match(/(ingredients?|ramuan|bahan[- ]bahan|kandungan|原\s*材\s*料\s*名?)\s*[:：]?/i);
@@ -472,7 +477,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='5';
+const APP_VERSION='6';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
