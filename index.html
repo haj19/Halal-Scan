@@ -32,7 +32,7 @@ main{max-width:640px;margin:-44px auto 40px;padding:0 max(4vw,12px)}
 .tabs button[aria-selected=true]{background:var(--g);color:#fff}
 .view[hidden]{display:none}
 .finder{position:relative;aspect-ratio:4/3;border-radius:16px;background:light-dark(#eef3ef,#0c1310);display:grid;place-items:center;overflow:hidden;border:2px dashed var(--line);cursor:pointer}
-.finder img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.finder>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #reader{position:absolute;inset:0}#reader video{width:100%!important;height:100%!important;object-fit:cover}
 #reader img,#reader #qr-shaded-region{display:none!important}
 .prod{display:flex;gap:12px;align-items:center;margin-top:14px}.prod img{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:none}
@@ -91,13 +91,16 @@ a{color:var(--g)}
   <section class="view" id="v-scan">
     <div class="card">
       <div class="finder" id="finder">
-        <div id="reader"></div>
+        <div id="reader"></div><div id="reader-tmp" hidden></div>
         <div class="corners"></div><div class="laser" id="laser" hidden></div>
-        <div class="hint" id="hint"><b>Scan a barcode</b>Tap “Start camera” and point it at the product's barcode.</div>
+        <div class="hint" id="hint"><b>Scan or snap</b>Scan the barcode, or snap a photo of the ingredients list.</div>
       </div>
       <div class="row">
-        <button class="btn pri" id="cam">Start camera</button>
+        <button class="btn pri" id="cam">Scan barcode</button>
+        <button class="btn pri" id="snap">Snap label</button>
       </div>
+      <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+      <p class="meta" style="margin:8px 0 0">Snap label: take a clear, close photo of the ingredients list (and the halal logo if it's on the same side).</p>
       <div class="row">
         <input type="search" id="code" inputmode="numeric" placeholder="…or type barcode number" style="flex:2">
         <button class="btn" id="lookup">Look up</button>
@@ -272,10 +275,11 @@ function render(r){
    ${r.name?`<div class="prod">${/^https:\/\//.test(r.img||'')?`<img src="${esc(r.img)}" alt="">`:''}<h3 style="margin:0">${esc(r.name)}</h3></div>`:''}
    ${r.barcode?`<p class="meta">Barcode ${esc(r.barcode)} · <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(r.barcode)}">Look up on Open Food Facts</a></p>`:''}
    ${r.logo&&st!=='halal_cert'?`<p class="meta">Halal logo seen: ${esc(r.logo)}</p>`:''}
-   ${r.ai?`<h3>Claude's note</h3><p class="meta">${esc(r.ai)}</p>`:''}
+   ${r.note?`<p class="meta">${esc(r.note)}</p>`:''}${r.ocr?`<div class="row"><button class="btn" id="fix">Text wrong? Fix &amp; re-check</button></div>`:''}${r.ai?`<h3>Claude's note</h3><p class="meta">${esc(r.ai)}</p>`:''}
    <h3>Flagged ingredients</h3>${items||'<p class="meta">None flagged.</p>'}
    ${r.text?`<h3>Ingredients read</h3><div class="ingr">${highlight(r.text,r.found)}</div>`:''}
   </div>`;
+  const fx=$('#fix');if(fx)fx.addEventListener('click',()=>{$('#txt').value=r.text;$('#tab-type').click();$('#txt').focus();});
   $('#result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
   saveHist(r,st);
 }
@@ -326,7 +330,7 @@ async function startCam(){
   }catch(e){status('Camera not available: '+(e&&e.message?e.message:e)+'. Allow camera access in your browser settings, or type the barcode below.');}
 }
 async function stopCam(){try{if(scanner&&running)await scanner.stop();}catch(e){}
-  running=false;$('#hint').hidden=false;$('#laser').hidden=true;$('#cam').textContent='Start camera';}
+  running=false;$('#hint').hidden=false;$('#laser').hidden=true;$('#cam').textContent='Scan barcode';}
 $('#cam').addEventListener('click',startCam);
 $('#lookup').addEventListener('click',()=>{const c=$('#code').value.replace(/\D/g,'');if(c)lookup(c);else $('#code').focus();});
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lookup').click();});
@@ -354,9 +358,58 @@ function notFound(code,name){
    <p class="meta">You can also add it at <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}">Open Food Facts</a> to help others.</p></div>`;
   $('#toType').addEventListener('click',()=>$('#tab-type').click());
 }
+
+// ---- Snap label: on-device text reading (Tesseract) + barcode from photo ----
+let ocr=null;
+$('#snap').addEventListener('click',async()=>{await stopCam();$('#photo').click();});
+$('#photo').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const url=URL.createObjectURL(f);
+  $('#finder').querySelector(':scope>img')?.remove();
+  const im=new Image();im.src=url;im.alt='Your photo';$('#finder').prepend(im);$('#hint').hidden=true;
+  $('#snap').disabled=true;$('#cam').disabled=true;
+  try{
+    const img=await prep(f);
+    let code='';
+    try{if(window.Html5Qrcode){const h=new Html5Qrcode('reader-tmp',{verbose:false});code=await h.scanFile(f,false);}}catch(_){}
+    if(!window.Tesseract){status('Text reader is still loading — try again in a moment.');return;}
+    status('Loading text reader (first time takes ~20 seconds)…');
+    if(!ocr){
+      try{ocr=await Tesseract.createWorker('eng+msa',1,{logger:m=>{if(m.status==='recognizing text')status('Reading label… '+Math.round(m.progress*100)+'%');}});}
+      catch(_){ocr=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')status('Reading label… '+Math.round(m.progress*100)+'%');}});}
+    }
+    status('Reading label…');
+    const {data}=await ocr.recognize(img);
+    let raw=(data.text||'').replace(/\s+\n/g,'\n').trim();
+    if(raw.length<15&&code){status('');lookup(code);return;}
+    if(raw.length<15){status('Couldn’t read any text. Get closer, hold steady, avoid glare, and try again.');return;}
+    const text=cleanIngr(raw);
+    const logo=/\bhalal\b/i.test(raw)?'The word “HALAL” appears on the label — check it’s a recognised logo (MUIB, JAKIM, MUIS)':'';
+    const found=analyse(text);
+    status('');
+    render({name:'Label photo',text,found,status:worst(found),barcode:code,logo:'',ocr:true,note:logo});
+  }catch(err){status('Couldn’t read that photo. Try again in better light.');}
+  finally{$('#snap').disabled=false;$('#cam').disabled=false;}
+});
+// Keep the part from "ingredients" onward if present; fix common OCR slips in E-numbers
+function cleanIngr(t){
+  const m=t.match(/(ingredients?|ramuan|bahan[- ]bahan|kandungan)\s*[:：]?/i);
+  if(m)t=t.slice(m.index);
+  return t.replace(/\b[Ee]\s?([0-9OoIl]{3,4})\b/g,(a,d)=>'E'+d.replace(/[Oo]/g,'0').replace(/[Il]/g,'1'));
+}
+// Shrink + greyscale + boost contrast for better reading
+async function prep(f){
+  const bmp=await createImageBitmap(f);const s=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+  const x=c.getContext('2d');x.drawImage(bmp,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.4+128));p[i]=p[i+1]=p[i+2]=g;}
+  x.putImageData(d,0,0);return c;
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();});
 }
 </script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 </body>
 </html>
