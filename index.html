@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halal Scan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, trustworthy, quick — a pocket tool used in a shop aisle
+   IDEA: a halal certificate stamp that comes back with a verdict
+   PICTURE: the scanner card itself — viewfinder, then a big verdict seal
+   COLOUR and TYPE: white ground, deep halal green, gold accent; Figtree
+   LAYOUT: one column, tabs on top, scanner first, results below */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f8f5,#0e1512);--card:light-dark(#fff,#16211c);--ink:light-dark(#122019,#e8efe9);
+--mute:light-dark(#5b6b62,#9aaba1);--line:light-dark(#dde5df,#25332c);
+--g:light-dark(#0f5c3a,#3fbf7f);--gd:light-dark(#0a4029,#2a8f5d);--gold:light-dark(#b8862b,#e0b45a);
+--ok:light-dark(#137a43,#4fd08c);--okb:light-dark(#e3f4ea,#143524);
+--warn:light-dark(#9a6200,#f0b84a);--warnb:light-dark(#fff3dc,#3a2c10);
+--bad:light-dark(#b3261e,#ff7a70);--badb:light-dark(#fde7e5,#3d1714)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--g);color:#fff;padding:22px max(5vw,16px) 64px}
+header h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;display:flex;align-items:center;gap:10px}
+header p{margin:6px 0 0;opacity:.85;font-size:15px}
+main{max-width:640px;margin:-44px auto 40px;padding:0 max(4vw,12px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 8px 30px rgb(0 0 0/.07);margin-bottom:16px}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:14px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:none;color:var(--mute);font:600 15px Figtree,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--g);color:#fff}
+.view[hidden]{display:none}
+.finder{position:relative;aspect-ratio:4/3;border-radius:16px;background:light-dark(#eef3ef,#0c1310);display:grid;place-items:center;overflow:hidden;border:2px dashed var(--line);cursor:pointer}
+.finder img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#reader{position:absolute;inset:0}#reader video{width:100%!important;height:100%!important;object-fit:cover}
+#reader img,#reader #qr-shaded-region{display:none!important}
+.prod{display:flex;gap:12px;align-items:center;margin-top:14px}.prod img{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:none}
+.finder .corners{position:absolute;inset:14%;border-radius:10px;pointer-events:none;
+background:linear-gradient(var(--gold),var(--gold)) 0 0/28px 4px no-repeat,linear-gradient(var(--gold),var(--gold)) 0 0/4px 28px no-repeat,
+linear-gradient(var(--gold),var(--gold)) 100% 0/28px 4px no-repeat,linear-gradient(var(--gold),var(--gold)) 100% 0/4px 28px no-repeat,
+linear-gradient(var(--gold),var(--gold)) 0 100%/28px 4px no-repeat,linear-gradient(var(--gold),var(--gold)) 0 100%/4px 28px no-repeat,
+linear-gradient(var(--gold),var(--gold)) 100% 100%/28px 4px no-repeat,linear-gradient(var(--gold),var(--gold)) 100% 100%/4px 28px no-repeat}
+.finder .laser[hidden]{display:none}.finder .laser{position:absolute;left:14%;right:14%;height:2px;background:var(--bad);box-shadow:0 0 10px var(--bad);top:50%;animation:sweep 2.2s ease-in-out infinite alternate}
+@keyframes sweep{from{top:18%}to{top:82%}}
+@media(prefers-reduced-motion:reduce){.finder .laser[hidden]{display:none}.finder .laser{animation:none}}
+.hint{text-align:center;color:var(--mute);font-size:15px;padding:0 20px;position:relative}
+.hint b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px Figtree,sans-serif;cursor:pointer;padding:0 16px}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.tabs button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+textarea,input[type=search]{width:100%;font:16px/1.5 Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+textarea{min-height:150px;resize:vertical}
+label.l{font-weight:600;display:block;margin-bottom:6px}
+.status{margin-top:12px;font-size:15px;color:var(--mute);min-height:1.4em}
+.verdict{display:flex;gap:16px;align-items:center;border-radius:16px;padding:16px}
+.seal{flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;text-align:center;line-height:1.1;border:4px double rgb(255 255 255/.7)}
+.verdict h2{margin:0;font-size:26px;line-height:1.1}
+.verdict p{margin:4px 0 0;font-size:15px}
+.v-ok{background:var(--okb)}.v-ok .seal{background:var(--ok)}.v-ok h2{color:var(--ok)}
+.v-warn{background:var(--warnb)}.v-warn .seal{background:var(--warn)}.v-warn h2{color:var(--warn)}
+.v-bad{background:var(--badb)}.v-bad .seal{background:var(--bad)}.v-bad h2{color:var(--bad)}
+h3{font-size:17px;margin:18px 0 8px}
+.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.tag{flex:none;font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.t-haram{background:var(--badb);color:var(--bad)}.t-syubhah{background:var(--warnb);color:var(--warn)}.t-halal{background:var(--okb);color:var(--ok)}
+.item b{display:block}.item span.d{color:var(--mute);font-size:14px}
+.meta{font-size:14px;color:var(--mute)}
+.ingr{background:var(--bg);border-radius:12px;padding:12px;font-size:15px;overflow-wrap:anywhere}
+mark{border-radius:4px;padding:0 2px}mark.haram{background:var(--badb);color:var(--bad)}mark.syubhah{background:var(--warnb);color:var(--warn)}
+.hist{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.foot{font-size:13px;color:var(--mute);text-align:center;margin:20px 8px}
+a{color:var(--g)}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="#e0b45a" stroke-width="2.5"/><path d="M10 17.5l4.5 4.5L24 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Halal Scan</h1>
+  <p>Scan a barcode or paste the ingredients — get a halal check in seconds.</p>
+</header>
+<main>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-v="scan" id="tab-scan">Scan</button>
+    <button role="tab" aria-selected="false" data-v="type" id="tab-type">Type</button>
+    <button role="tab" aria-selected="false" data-v="ecodes" id="tab-ecodes">E-codes</button>
+  </div>
+
+  <section class="view" id="v-scan">
+    <div class="card">
+      <div class="finder" id="finder">
+        <div id="reader"></div>
+        <div class="corners"></div><div class="laser" id="laser" hidden></div>
+        <div class="hint" id="hint"><b>Scan a barcode</b>Tap “Start camera” and point it at the product's barcode.</div>
+      </div>
+      <div class="row">
+        <button class="btn pri" id="cam">Start camera</button>
+      </div>
+      <div class="row">
+        <input type="search" id="code" inputmode="numeric" placeholder="…or type barcode number" style="flex:2">
+        <button class="btn" id="lookup">Look up</button>
+      </div>
+      <div class="status" id="sstatus"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-type" hidden>
+    <div class="card">
+      <label class="l" for="txt">Ingredients</label>
+      <textarea id="txt" placeholder="e.g. Sugar, wheat flour, palm oil, emulsifier (E471), gelatine, flavouring…"></textarea>
+      <div class="row">
+        <button class="btn" id="sample">Try an example</button>
+        <button class="btn pri" id="check">Check halal</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ecodes" hidden>
+    <div class="card">
+      <label class="l" for="q">Search E-codes &amp; ingredients</label>
+      <input type="search" id="q" placeholder="e.g. 471, gelatin, carmine, lemak babi">
+      <div id="elist"></div>
+    </div>
+  </section>
+
+  <div id="result"></div>
+
+  <div class="card" id="histCard" hidden>
+    <h3 style="margin-top:0">Recent checks</h3>
+    <div id="hist"></div>
+  </div>
+
+  <p class="foot">Product data from Open Food Facts. A guide, not a fatwa. "Syubhah" items depend on their source — look for a recognised halal logo (e.g. MUIB Brunei, JAKIM, MUIS) or ask the maker. When in doubt, leave it out.</p>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- Knowledge base: [code, name, status, note] ----
+const E=[
+['E120','Carmine / cochineal','haram','Red dye made from crushed insects. Most scholars and halal bodies reject it.'],
+['E441','Gelatine','syubhah','Often from pork skin or bones. Halal only if from halal-slaughtered or fish source.'],
+['E422','Glycerol / glycerine','syubhah','Can be from animal fat or plants. Check the source.'],
+['E430','Polyoxyethylene stearate','syubhah','Stearic acid may be animal-derived.'],
+['E431','Polyoxyethylene stearate','syubhah','Stearic acid may be animal-derived.'],
+['E432','Polysorbate 20','syubhah','Fatty acids may be animal-derived.'],
+['E433','Polysorbate 80','syubhah','Fatty acids may be animal-derived.'],
+['E434','Polysorbate 40','syubhah','Fatty acids may be animal-derived.'],
+['E435','Polysorbate 60','syubhah','Fatty acids may be animal-derived.'],
+['E436','Polysorbate 65','syubhah','Fatty acids may be animal-derived.'],
+['E470a','Salts of fatty acids','syubhah','Fatty acids may be animal-derived.'],
+['E470b','Magnesium salts of fatty acids','syubhah','Fatty acids may be animal-derived.'],
+['E471','Mono- and diglycerides','syubhah','Very common emulsifier; can be from pork fat or plant oils.'],
+['E472a','Acetic esters of mono/diglycerides','syubhah','Same source issue as E471.'],
+['E472b','Lactic esters of mono/diglycerides','syubhah','Same source issue as E471.'],
+['E472c','Citric esters of mono/diglycerides','syubhah','Same source issue as E471.'],
+['E472d','Tartaric esters of mono/diglycerides','syubhah','Same source issue as E471.'],
+['E472e','DATEM','syubhah','Same source issue as E471.'],
+['E472f','Mixed esters of mono/diglycerides','syubhah','Same source issue as E471.'],
+['E473','Sucrose esters of fatty acids','syubhah','Fatty acids may be animal-derived.'],
+['E474','Sucroglycerides','syubhah','Fatty acids may be animal-derived.'],
+['E475','Polyglycerol esters','syubhah','Fatty acids may be animal-derived.'],
+['E476','Polyglycerol polyricinoleate','halal','Made from castor oil; generally accepted.'],
+['E477','Propylene glycol esters','syubhah','Fatty acids may be animal-derived.'],
+['E479b','Thermally oxidised soya oil','halal','Plant-based.'],
+['E481','Sodium stearoyl lactylate','syubhah','Stearic acid may be animal-derived.'],
+['E482','Calcium stearoyl lactylate','syubhah','Stearic acid may be animal-derived.'],
+['E483','Stearyl tartrate','syubhah','Stearic acid may be animal-derived.'],
+['E491','Sorbitan monostearate','syubhah','Stearic acid may be animal-derived.'],
+['E492','Sorbitan tristearate','syubhah','Stearic acid may be animal-derived.'],
+['E493','Sorbitan monolaurate','syubhah','Fatty acid may be animal-derived.'],
+['E494','Sorbitan monooleate','syubhah','Fatty acid may be animal-derived.'],
+['E495','Sorbitan monopalmitate','syubhah','Fatty acid may be animal-derived.'],
+['E542','Bone phosphate','syubhah','Made from animal bones. Halal only from halal-slaughtered animals.'],
+['E570','Stearic acid','syubhah','Animal or plant origin.'],
+['E572','Magnesium stearate','syubhah','Animal or plant origin.'],
+['E627','Disodium guanylate','syubhah','Usually microbial or yeast, sometimes from meat or fish.'],
+['E631','Disodium inosinate','syubhah','Can be from meat (incl. pork) or fish; may be microbial.'],
+['E635','Disodium ribonucleotides','syubhah','Mix of E627 and E631; same concerns.'],
+['E640','Glycine','syubhah','Can be from gelatine or synthetic.'],
+['E901','Beeswax','halal','From bees; accepted.'],
+['E904','Shellac','syubhah','Insect resin; opinions differ, may also contain alcohol.'],
+['E913','Lanolin','syubhah','From sheep wool grease; usually accepted but check.'],
+['E920','L-cysteine','syubhah','Can be from human hair, feathers or synthetic. Human hair source is haram.'],
+['E921','L-cystine','syubhah','Same concerns as E920.'],
+['E1105','Lysozyme','halal','From egg white.'],
+['E1510','Ethanol','haram','Alcohol added as an ingredient.'],
+['E1518','Triacetin','syubhah','Glycerol may be animal-derived.'],
+['E322','Lecithin','halal','Usually soy or sunflower. Egg lecithin also fine.'],
+['E153','Vegetable carbon','halal','Plant charcoal.'],
+['E330','Citric acid','halal','Fermentation product; accepted.'],
+['E300','Ascorbic acid (vitamin C)','halal','Synthetic.'],
+['E407','Carrageenan','halal','From seaweed.'],
+['E412','Guar gum','halal','From guar beans.'],
+['E415','Xanthan gum','halal','Microbial; accepted.'],
+['E440','Pectin','halal','From fruit.'],
+['E621','Monosodium glutamate (MSG)','halal','Fermentation; accepted by most halal bodies.'],
+];
+// Words: [regex source, label, status, note]
+const W=[
+['pork|porcine|swine|\\bpig\\b|\\bham\\b|bacon|lard|babi|khinzir','Pork / pig','haram','Explicitly forbidden.'],
+['lemak babi','Lard (lemak babi)','haram','Pork fat.'],
+['\\bwine\\b|\\bwain\\b|\\bbeer\\b|\\bbir\\b|\\brum\\b|brandy|whisk(e)?y|vodka|liqueur|liquor|sake|mirin|\\barak\\b|sherry|cognac|champagne','Alcoholic drink','haram','Intoxicant used as ingredient.'],
+['\\balcohol\\b|\\balkohol\\b|\\bethanol\\b','Alcohol','haram','Added alcohol. (Trace from natural fermentation is treated differently by some bodies.)'],
+['carmine|cochineal|carminic','Carmine / cochineal','haram','Insect-derived red dye.'],
+['\\bblood\\b|\\bdarah\\b','Blood','haram','Forbidden in the Quran.'],
+['gelatine?|\\bgelatin\\b','Gelatine','syubhah','Halal only if from halal beef or fish.'],
+['collagen|kolagen','Collagen','syubhah','Animal source — check certification.'],
+['rennet|\\brenet\\b','Rennet','syubhah','Enzyme from calf stomach or microbial. Check source.'],
+['pepsin','Pepsin','syubhah','Usually from pig stomach.'],
+['\\benzymes?\\b|\\benzim\\b','Enzymes','syubhah','Can be animal, microbial or plant.'],
+['mono-? ?and diglycerides|mono- & diglycerides|monoglycerides','Mono- & diglycerides','syubhah','Can be from pork fat.'],
+['glycerine?|glycerol|gliserin','Glycerine','syubhah','Animal or plant fat.'],
+['animal fat|animal shortening|lemak haiwan|tallow|suet','Animal fat','syubhah','Halal only if from halal-slaughtered animals.'],
+['\\bshortening\\b','Shortening','syubhah','May contain animal fat.'],
+['\\bwhey\\b','Whey','syubhah','By-product of cheese made with rennet. Usually accepted if microbial rennet.'],
+['\\bcheese\\b|\\bkeju\\b','Cheese','syubhah','Depends on the rennet used.'],
+['natural flavou?rs?|perisa asli|flavou?ring|perisa','Flavouring','syubhah','May contain alcohol carriers or animal extracts.'],
+['vanilla extract','Vanilla extract','syubhah','Usually made with alcohol.'],
+['l-cysteine|l-cystine','L-cysteine','syubhah','Can come from human hair or feathers.'],
+['stearate|stearic','Stearate','syubhah','Animal or plant fat.'],
+['\\bemulsifiers?\\b|\\bpengemulsi\\b','Emulsifier (unspecified)','syubhah','Source not stated.'],
+['\\bbeef\\b|\\bchicken\\b|\\bmutton\\b|\\blamb\\b|\\bturkey\\b|\\bduck\\b|daging|ayam','Meat','syubhah','Halal only if slaughtered by Islamic rites — needs a halal logo.'],
+['bone char|bone phosphate','Bone product','syubhah','Animal bones.'],
+['shellac|confectioner.?s glaze','Shellac / glaze','syubhah','Insect resin; may contain alcohol.'],
+];
+const RANK={halal:0,syubhah:1,haram:2};
+const ecodeMap=Object.fromEntries(E.map(e=>[e[0].toUpperCase(),e]));
+
+function analyse(text){
+  const t=' '+text.toLowerCase().replace(/\s+/g,' ')+' ';
+  const found=[],seen=new Set();
+  // E-codes / INS codes
+  const re=/\b(?:e|ins)\s?-?\s?(\d{3,4}[a-f]?)\b/gi;let m;
+  while((m=re.exec(t))){const k='E'+m[1].toLowerCase();const e=ecodeMap[k.toUpperCase()]||ecodeMap['E'+m[1].replace(/[a-f]$/i,'')];
+    if(e&&!seen.has(e[0])){seen.add(e[0]);found.push({label:e[0]+' '+e[1],status:e[2],note:e[3],hit:m[0].trim()});}}
+  // bare numbers in brackets like (471)
+  const re2=/\((\d{3,4}[a-f]?)\)/g;
+  while((m=re2.exec(t))){const e=ecodeMap['E'+m[1].toUpperCase()];if(e&&!seen.has(e[0])){seen.add(e[0]);found.push({label:e[0]+' '+e[1],status:e[2],note:e[3],hit:m[0]});}}
+  for(const w of W){const r=new RegExp(w[0],'i');const mm=t.match(r);
+    if(mm&&!seen.has(w[1])){
+      // skip "alcohol" phrases like "alcohol-free"/"no alcohol"
+      if(w[1]==='Alcohol'&&/(alcohol|alkohol)[- ]free|no alcohol|tanpa alkohol|sugar alcohol/.test(t))continue;
+      seen.add(w[1]);found.push({label:w[1],status:w[2],note:w[3],hit:mm[0]});}}
+  found.sort((a,b)=>RANK[b.status]-RANK[a.status]);
+  return found;
+}
+function worst(list){let s='halal';for(const f of list)if(RANK[f.status]>RANK[s])s=f.status;return s;}
+function highlight(text,found){
+  let h=esc(text);
+  for(const f of found){if(f.status==='halal'||!f.hit)continue;
+    const safe=esc(f.hit).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    h=h.replace(new RegExp('('+safe+')','gi'),'<mark class="'+f.status+'">$1</mark>');}
+  return h;
+}
+
+// ---- Rendering ----
+const V={halal:['v-ok','NO ISSUES','No haram ingredients found','Nothing doubtful detected in the listed ingredients.'],
+ syubhah:['v-warn','SYUBHAH','Doubtful — check source','Some ingredients may come from non-halal sources. Look for a halal logo.'],
+ haram:['v-bad','HARAM','Not halal','Contains an ingredient that is not permissible.']};
+function render(r){
+  let st=r.status;
+  if(r.logo&&st==='syubhah')st='halal_cert';
+  const v=st==='halal_cert'?['v-ok','CERTIFIED','Halal logo found','Doubtful items are covered by the halal certification ('+esc(r.logo)+'). Check the logo is genuine.']:V[st];
+  const items=r.found.map(f=>`<div class="item"><span class="tag t-${f.status}">${f.status==='syubhah'?'Syubhah':f.status==='haram'?'Haram':'Halal'}</span><div><b>${esc(f.label)}</b><span class="d">${esc(f.note)}</span></div></div>`).join('');
+  $('#result').innerHTML=`<div class="card">
+   <div class="verdict ${v[0]}"><div class="seal">${v[1]}</div><div><h2>${v[2]}</h2><p>${v[3]}</p></div></div>
+   ${r.name?`<div class="prod">${/^https:\/\//.test(r.img||'')?`<img src="${esc(r.img)}" alt="">`:''}<h3 style="margin:0">${esc(r.name)}</h3></div>`:''}
+   ${r.barcode?`<p class="meta">Barcode ${esc(r.barcode)} · <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(r.barcode)}">Look up on Open Food Facts</a></p>`:''}
+   ${r.logo&&st!=='halal_cert'?`<p class="meta">Halal logo seen: ${esc(r.logo)}</p>`:''}
+   ${r.ai?`<h3>Claude's note</h3><p class="meta">${esc(r.ai)}</p>`:''}
+   <h3>Flagged ingredients</h3>${items||'<p class="meta">None flagged.</p>'}
+   ${r.text?`<h3>Ingredients read</h3><div class="ingr">${highlight(r.text,r.found)}</div>`:''}
+  </div>`;
+  $('#result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+  saveHist(r,st);
+}
+
+// ---- History ----
+let H=[];try{H=JSON.parse(localStorage.getItem('halalscan.h')||'[]')}catch(e){}
+function saveHist(r,st){H=H.filter(x=>x.text!==r.text);H.unshift({...r,st,at:Date.now()});H=H.slice(0,15);
+  try{localStorage.setItem('halalscan.h',JSON.stringify(H))}catch(e){}drawHist();}
+function drawHist(){$('#histCard').hidden=!H.length;
+  const col={halal:'var(--ok)',halal_cert:'var(--ok)',syubhah:'var(--warn)',haram:'var(--bad)'};
+  $('#hist').innerHTML=H.map((h,i)=>`<div class="hist" data-i="${i}" tabindex="0"><span style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${col[h.st]}"></span>${esc(h.name||(h.text||'').slice(0,40)+'…')}</span><span class="meta">${new Date(h.at).toLocaleDateString()}</span></div>`).join('');}
+$('#hist').addEventListener('click',e=>{const d=e.target.closest('.hist');if(d){const h=H[+d.dataset.i];render(h);}});
+drawHist();
+
+// ---- Tabs ----
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+b.dataset.v);
+}));
+
+// ---- Type tab ----
+$('#sample').addEventListener('click',()=>{$('#txt').value='Wheat flour, sugar, vegetable oil (palm), cocoa powder, glucose syrup, emulsifiers (E471, soy lecithin), gelatine, raising agent (E500), salt, natural flavouring, colour (E120).';});
+$('#check').addEventListener('click',()=>{const text=$('#txt').value.trim();if(!text){$('#txt').focus();return;}
+  const found=analyse(text);render({text,found,status:worst(found)});});
+
+// ---- E-code tab ----
+function drawE(){const q=$('#q').value.trim().toLowerCase();
+  const all=[...E.map(e=>({k:e[0],n:e[1],s:e[2],d:e[3]})),...W.map(w=>({k:'',n:w[1],s:w[2],d:w[3],src:w[0]}))];
+  const list=all.filter(x=>!q||(x.k+' '+x.n+' '+x.d).toLowerCase().includes(q)||(x.src&&new RegExp(x.src,'i').test(q)));
+  $('#elist').innerHTML=list.map(x=>`<div class="item"><span class="tag t-${x.s}">${x.s==='syubhah'?'Syubhah':x.s==='haram'?'Haram':'Halal'}</span><div><b>${esc((x.k?x.k+' · ':'')+x.n)}</b><span class="d">${esc(x.d)}</span></div></div>`).join('')||'<p class="meta">No match. Codes not listed are generally plant, mineral or synthetic — still check the label.</p>';}
+$('#q').addEventListener('input',drawE);drawE();
+
+// ---- Scan tab: live camera + Open Food Facts ----
+const status=t=>$('#sstatus').textContent=t;
+let scanner=null,running=false,busy=false;
+async function startCam(){
+  if(running){await stopCam();return;}
+  if(!window.Html5Qrcode){status('Scanner is still loading — try again in a moment.');return;}
+  try{
+    scanner=scanner||new Html5Qrcode('reader',{verbose:false,formatsToSupport:[
+      Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.CODE_128],
+      experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.8),height:Math.floor(h*.5)})},
+      code=>{if(busy)return;busy=true;if(navigator.vibrate)navigator.vibrate(80);stopCam();$('#code').value=code;lookup(code);},()=>{});
+    running=true;$('#hint').hidden=true;$('#laser').hidden=false;$('#cam').textContent='Stop camera';status('Point at the barcode…');
+  }catch(e){status('Camera not available: '+(e&&e.message?e.message:e)+'. Allow camera access in your browser settings, or type the barcode below.');}
+}
+async function stopCam(){try{if(scanner&&running)await scanner.stop();}catch(e){}
+  running=false;$('#hint').hidden=false;$('#laser').hidden=true;$('#cam').textContent='Start camera';}
+$('#cam').addEventListener('click',startCam);
+$('#lookup').addEventListener('click',()=>{const c=$('#code').value.replace(/\D/g,'');if(c)lookup(c);else $('#code').focus();});
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lookup').click();});
+
+async function lookup(code){
+  status('Looking up '+code+'…');
+  try{
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,brands,ingredients_text,ingredients_text_en,ingredients_text_ms,labels_tags,image_front_small_url');
+    const j=await r.json();
+    if(j.status!==1||!j.product){status('');notFound(code);return;}
+    const p=j.product;
+    const name=[p.product_name_en||p.product_name,p.brands].filter(Boolean).join(' · ');
+    const text=(p.ingredients_text_en||p.ingredients_text||p.ingredients_text_ms||'').trim();
+    const logo=(p.labels_tags||[]).some(t=>/halal/.test(t))?'Halal label listed on Open Food Facts':'';
+    const found=text?analyse(text):[];
+    status('');
+    if(!text&&!logo){notFound(code,name);return;}
+    render({name,text,found,status:worst(found),barcode:code,logo,img:p.image_front_small_url||''});
+  }catch(e){status('No internet connection, or the lookup failed. Try again, or paste the ingredients in the Type tab.');}
+  finally{busy=false;}
+}
+function notFound(code,name){
+  $('#result').innerHTML=`<div class="card"><div class="verdict v-warn"><div class="seal">NOT FOUND</div><div><h2>${name?esc(name):'Product not in database'}</h2><p>No ingredient list for barcode ${esc(code)}. Type the ingredients from the pack instead.</p></div></div>
+   <div class="row"><button class="btn pri" id="toType">Type ingredients</button></div>
+   <p class="meta">You can also add it at <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}">Open Food Facts</a> to help others.</p></div>`;
+  $('#toType').addEventListener('click',()=>$('#tab-type').click());
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();});
+}
+</script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</body>
+</html>
