@@ -74,6 +74,24 @@ mark{border-radius:4px;padding:0 2px}mark.haram{background:var(--badb);color:var
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
 .japp{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.japp .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}.japp div{flex:1}.japp a.btn{flex:none;display:grid;place-items:center;text-decoration:none;min-height:44px;font-size:15px}
 .chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}.chk input{width:20px;height:20px}
+.tabs button{padding:0 4px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Figtree,sans-serif;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}
+.pc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);cursor:pointer;text-align:left;padding:0;color:var(--ink);font:inherit}
+.pc img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#fff}
+.pc .noimg{display:grid;place-items:center;aspect-ratio:1;background:var(--okb);color:var(--ok);font-size:40px;font-weight:800}
+.pc div{padding:8px 10px;font-size:14px}.pc b{display:block;line-height:1.25;overflow-wrap:anywhere}.pc span{color:var(--mute);font-size:13px}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sheet[hidden]{display:none}
+.sbox{background:var(--card);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.sbox h3{margin-top:0}.sbox label{display:block;font-weight:600;margin:12px 0 6px}
+.sbox select,.sbox input[type=text]{width:100%;font:16px Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:48px}
+.thumbs{display:flex;gap:8px;overflow-x:auto}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:#fff}
+.big{width:100%;max-height:50vh;object-fit:contain;border-radius:14px;background:#fff}
+.mine{border:2px solid var(--ok)}.mine .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
 .foot{font-size:13px;color:var(--mute);text-align:center;margin:20px 8px}
 a{color:var(--g)}
 </style>
@@ -88,6 +106,7 @@ a{color:var(--g)}
     <button role="tab" aria-selected="true" data-v="scan" id="tab-scan">Scan</button>
     <button role="tab" aria-selected="false" data-v="type" id="tab-type">Type</button>
     <button role="tab" aria-selected="false" data-v="ecodes" id="tab-ecodes">E-codes</button>
+    <button role="tab" aria-selected="false" data-v="mine" id="tab-mine">My List</button>
   </div>
 
   <section class="view" id="v-scan">
@@ -133,6 +152,22 @@ a{color:var(--g)}
     </div>
   </section>
 
+  <section class="view" id="v-mine" hidden>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h3 style="margin:0">My Halal List <span class="meta" id="mcount"></span></h3>
+        <button class="btn pri" id="madd" style="flex:none">+ Add photos</button>
+      </div>
+      <p class="meta">Add screenshots or photos of halal products. When you scan something that matches, it shows up. Saved on this phone only.</p>
+      <input type="search" id="mq" placeholder="Search my list">
+      <div class="chips" id="mcats"></div>
+      <div class="grid" id="mgrid"></div>
+      <div class="row"><button class="btn" id="mexp">Back up / share list</button><button class="btn" id="mimp">Import list</button></div>
+      <input type="file" id="mfiles" accept="image/*" multiple hidden>
+      <input type="file" id="mimpf" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
   <div id="result"></div>
 
   <div class="card" id="japan">
@@ -148,6 +183,7 @@ a{color:var(--g)}
 
   <p class="foot">Product data from <a href="https://world.openfoodfacts.org">Open Food Facts</a>. E-code data includes <a href="https://halallens.no">HalalLens</a> (CC BY 4.0), checked against Halal Scan's own list — the stricter rating is used. A guide, not a fatwa. "Syubhah" items depend on their source — look for a recognised halal logo (e.g. MUIB Brunei, JAKIM, MUIS) or ask the maker. When in doubt, leave it out.</p>
 </main>
+<div class="sheet" id="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" id="sbox"></div></div>
 
 <script>
 {
@@ -330,6 +366,11 @@ function render(r){
    <h3>Ingredients checked</h3>${items||'<p class="meta">None flagged.</p>'}
    ${r.text?`<h3>Ingredients read</h3><div class="ingr">${highlight(r.text,r.found)}</div>`:''}
   </div>`;
+  if((st==='halal'||st==='halal_cert')&&!r.noOffer){const c=document.createElement('div');c.className='card';
+    c.innerHTML='<b>Looks halal. Save to My List?</b><p class="meta" style="margin:4px 0 0">You choose the category before anything is saved.</p><div class="row"><button class="btn pri" id="offerSave">Save to My List</button><button class="btn" id="offerNo">No thanks</button></div>';
+    $('#result').appendChild(c);
+    c.querySelector('#offerSave').addEventListener('click',()=>openForm({name:r.name&&r.name!=='Label photo'?r.name:'',barcode:r.barcode||'',cert:r.logo?'Halal logo on pack':'',blobs:lastScan.blob?[lastScan.blob]:[],imgUrl:r.img||''}));
+    c.querySelector('#offerNo').addEventListener('click',()=>c.remove());}
   const fx=$('#fix');if(fx)fx.addEventListener('click',()=>{$('#txt').value=r.text;$('#tab-type').click();$('#txt').focus();});
   $('#result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
   saveHist(r,st);
@@ -342,7 +383,7 @@ function saveHist(r,st){H=H.filter(x=>x.text!==r.text);H.unshift({...r,st,at:Dat
 function drawHist(){$('#histCard').hidden=!H.length;
   const col={halal:'var(--ok)',halal_cert:'var(--ok)',syubhah:'var(--warn)',haram:'var(--bad)'};
   $('#hist').innerHTML=H.map((h,i)=>`<div class="hist" data-i="${i}" tabindex="0"><span style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${col[h.st]}"></span>${esc(h.name||(h.text||'').slice(0,40)+'…')}</span><span class="meta">${new Date(h.at).toLocaleDateString()}</span></div>`).join('');}
-$('#hist').addEventListener('click',e=>{const d=e.target.closest('.hist');if(d){const h=H[+d.dataset.i];render(h);}});
+$('#hist').addEventListener('click',e=>{const d=e.target.closest('.hist');if(d){const h=H[+d.dataset.i];render({...h,noOffer:true});}});
 drawHist();
 
 // ---- Japan apps ----
@@ -362,7 +403,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 
 // ---- Type tab ----
 $('#sample').addEventListener('click',()=>{$('#txt').value='Wheat flour, sugar, vegetable oil (palm), cocoa powder, glucose syrup, emulsifiers (E471, soy lecithin), gelatine, raising agent (E500), salt, natural flavouring, colour (E120).';});
-$('#check').addEventListener('click',()=>{const text=$('#txt').value.trim();if(!text){$('#txt').focus();return;}
+$('#check').addEventListener('click',()=>{lastScan={blob:null};const text=$('#txt').value.trim();if(!text){$('#txt').focus();return;}
   const found=analyse(text);render({text,found,status:worst(found)});});
 
 // ---- E-code tab ----
@@ -397,21 +438,23 @@ $('#cam').addEventListener('click',startCam);
 $('#lookup').addEventListener('click',()=>{const c=$('#code').value.replace(/\D/g,'');if(c)lookup(c);else $('#code').focus();});
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lookup').click();});
 
-async function lookup(code){
+async function lookup(code,keepBlob){
+  if(!keepBlob)lastScan={blob:null};
   status('Looking up '+code+'…');
   try{
     const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,brands,ingredients_text,ingredients_text_en,ingredients_text_ms,labels_tags,image_front_small_url');
     const j=await r.json();
-    if(j.status!==1||!j.product){status('');notFound(code);return;}
+    if(j.status!==1||!j.product){status('');notFound(code);showMine({barcode:code});return;}
     const p=j.product;
     const name=[p.product_name_en||p.product_name,p.brands].filter(Boolean).join(' · ');
     const text=(p.ingredients_text_en||p.ingredients_text||p.ingredients_text_ms||'').trim();
     const logo=(p.labels_tags||[]).some(t=>/halal/.test(t))?'Halal label listed on Open Food Facts':'';
     const found=text?analyse(text):[];
     status('');
-    if(!text&&!logo){notFound(code,name);return;}
+    if(!text&&!logo){notFound(code,name);showMine({barcode:code,text:name});return;}
     render({name,text,found,status:worst(found),barcode:code,logo,img:p.image_front_small_url||''});
-  }catch(e){status('No internet connection, or the lookup failed. Try again, or paste the ingredients in the Type tab.');}
+    showMine({barcode:code,text:name});
+  }catch(e){status('No internet connection, or the lookup failed. Try again, or paste the ingredients in the Type tab.');$('#result').innerHTML='';showMine({barcode:code});}
   finally{busy=false;}
 }
 function notFound(code,name){
@@ -422,7 +465,7 @@ function notFound(code,name){
 }
 
 // ---- Snap label: on-device text reading (Tesseract) + barcode from photo ----
-let ocr=null,ocrLang='';
+let ocr=null,ocrLang='',lastScan={blob:null};
 try{$('#jp').checked=localStorage.getItem('halalscan.jp')==='1'}catch(_){}
 $('#jp').addEventListener('change',()=>{try{localStorage.setItem('halalscan.jp',$('#jp').checked?'1':'0')}catch(_){}});
 $('#snap').addEventListener('click',async()=>{await stopCam();$('#photo').click();});
@@ -434,6 +477,8 @@ const onPhoto=async e=>{
   const im=new Image();im.src=url;im.alt='Your photo';$('#finder').prepend(im);$('#hint').hidden=true;
   $('#snap').disabled=true;$('#cam').disabled=true;
   try{
+    lastScan={blob:await thumb(f)};
+    const qs=await sigsOf(f,true);
     const img=await prep(f);
     let code='';
     try{if(window.Html5Qrcode){const h=new Html5Qrcode('reader-tmp',{verbose:false});code=await h.scanFile(f,false);}}catch(_){}
@@ -449,13 +494,14 @@ const onPhoto=async e=>{
     status('Reading label…');
     const {data}=await ocr.recognize(img);
     let raw=(data.text||'').replace(/\s+\n/g,'\n').trim();
-    if(raw.length<15&&code){status('');lookup(code);return;}
-    if(raw.length<15){status('Couldn’t read any text. Get closer, hold steady, avoid glare, and try again.');return;}
+    if(raw.length<15&&code){status('');await lookup(code,true);showMine({barcode:code,sigs:qs,keep:true});return;}
+    if(raw.length<15){$('#result').innerHTML='';const n=await showMine({sigs:qs});status(n?'':'No ingredients text found and no match in My List. For ingredients, get closer to the list and avoid glare.');return;}
     const text=cleanIngr(raw);
     const logo=/\bhalal\b|ハラール|ハラル/i.test(raw)?'The word “HALAL” appears on the label — check it’s a recognised logo (MUIB, JAKIM, MUIS)':'';
     const found=analyse(text);
     status('');
     render({name:'Label photo',text,found,status:worst(found),barcode:code,logo:'',ocr:true,note:logo});
+    showMine({barcode:code,sigs:qs,text:raw});
   }catch(err){status('Couldn’t read that photo. Try again in better light.');}
   finally{$('#snap').disabled=false;$('#cam').disabled=false;}
 };
@@ -477,10 +523,148 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='6';
+const APP_VERSION='7';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
+
+// ================= My Halal List (stored on this phone in IndexedDB) =================
+const CATS=['Bread & Bakery','Milk & Dairy','Ice Cream','Fish & Seafood','Rice & Noodles','Meat & Chicken','Snacks & Sweets','Drinks','Sauces & Seasoning','Frozen Food','Baby Food','Other'];
+const CERTS=['','MUIB Brunei','JAKIM Malaysia','MUIS Singapore','MUI Indonesia','Japan halal body','Halal logo on pack','Other'];
+let mItems=[],mCat='All',dbp=null;
+function db(){return dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('halalscan',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e)}}));}
+async function dbAll(){const d=await db();return new Promise((ok,no)=>{const q=d.transaction('items').objectStore('items').getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>no(q.error);});}
+async function dbPut(it){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('items','readwrite');t.objectStore('items').put(it);t.oncomplete=ok;t.onerror=()=>no(t.error);});}
+async function dbDel(id){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('items','readwrite');t.objectStore('items').delete(id);t.oncomplete=ok;t.onerror=()=>no(t.error);});}
+async function loadMine(){try{mItems=await dbAll();}catch(e){mItems=[];}mItems.sort((a,b)=>b.at-a.at);drawMine();}
+
+// Images: small thumbnail + "fingerprint" (difference hash + colour mix) for look-alike matching
+async function bmpOf(src){return src instanceof Blob?await createImageBitmap(src):src;}
+async function thumb(src){const b=await bmpOf(src);const s=Math.min(1,600/Math.max(b.width,b.height));
+  const c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+  return await new Promise(r=>c.toBlob(r,'image/jpeg',.8));}
+function sigCrop(b,cx,cy,cw,ch){
+  const c=document.createElement('canvas');c.width=9;c.height=8;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(b,cx,cy,cw,ch,0,0,9,8);const p=x.getImageData(0,0,9,8).data;let h='';
+  for(let y=0;y<8;y++)for(let i=0;i<8;i++){const a=(y*9+i)*4,n=a+4;h+=(p[a]+p[a+1]+p[a+2])>(p[n]+p[n+1]+p[n+2])?'1':'0';}
+  const c2=document.createElement('canvas');c2.width=c2.height=16;const x2=c2.getContext('2d',{willReadFrequently:true});x2.drawImage(b,cx,cy,cw,ch,0,0,16,16);
+  const q=x2.getImageData(0,0,16,16).data,col=new Array(27).fill(0);
+  for(let i=0;i<q.length;i+=4)col[Math.floor(q[i]/86)*9+Math.floor(q[i+1]/86)*3+Math.floor(q[i+2]/86)]++;
+  return{h,c:col.map(v=>v/256)};}
+async function sigsOf(src,many){const b=await bmpOf(src),W=b.width,H=b.height,out=[sigCrop(b,0,0,W,H)];
+  if(many){out.push(sigCrop(b,W*.15,H*.15,W*.7,H*.7));out.push(sigCrop(b,W*.25,H*.25,W*.5,H*.5));}return out;}
+function sim(a,b){let d=0;for(let i=0;i<64;i++)if(a.h[i]!==b.h[i])d++;let c=0;for(let i=0;i<27;i++)c+=Math.min(a.c[i],b.c[i]);return{d,c};}
+
+async function showMine({barcode='',sigs=null,text='',keep=false}){
+  if(!mItems.length)await loadMine();if(!mItems.length)return 0;
+  const hits=[];const t=(text||'').toLowerCase();
+  for(const it of mItems){let why='';
+    if(barcode&&it.barcode&&it.barcode===barcode)why='Same barcode';
+    else if(sigs&&it.sig){for(const q of sigs){const r=sim(q,it.sig);
+      if((r.d<=16&&r.c>=.6)||(r.d<=6&&r.c>=.4)){why='Looks like this photo';break;}}}
+    if(!why&&t&&it.name){const w=it.name.toLowerCase().split(/[^a-z0-9぀-鿿]+/).filter(x=>x.length>=4);
+      const n=w.filter(x=>t.includes(x)).length;if(w.length&&(n>=2||(n===1&&w.length===1&&w[0].length>=6)))why='Name matches';}
+    if(why)hits.push({it,why});}
+  const old=$('#mineHit');if(old)old.remove();
+  if(!hits.length)return 0;
+  const c=document.createElement('div');c.className='card mine';c.id='mineHit';
+  c.innerHTML=`<h3 style="margin-top:0;color:var(--ok)">✓ Found in My Halal List (${hits.length})</h3><div class="grid">${hits.slice(0,6).map((h,i)=>`<button class="pc" data-i="${i}"><img alt="" data-k="${esc(h.it.id)}"><div><b>${esc(h.it.name||h.it.cat)}</b><span>${esc(h.it.cat)} · ${esc(h.why)}</span></div></button>`).join('')}</div>
+   <p class="meta">“Looks like” matches are a guide — check it's the same product and size.</p>`;
+  const res=$('#result');res.prepend(c);
+  c.querySelectorAll('img[data-k]').forEach(im=>{const it=mItems.find(x=>x.id===im.dataset.k);if(it&&it.img)im.src=URL.createObjectURL(it.img);});
+  c.querySelectorAll('.pc').forEach(b=>b.addEventListener('click',()=>viewItem(hits[+b.dataset.i].it)));
+  if(!keep)res.scrollIntoView({block:'start'});
+  return hits.length;}
+
+function drawMine(){
+  $('#mcount').textContent=mItems.length?'('+mItems.length+')':'';
+  const counts={};for(const it of mItems)counts[it.cat]=(counts[it.cat]||0)+1;
+  const cats=['All',...CATS.filter(c=>counts[c])];if(!cats.includes(mCat))mCat='All';
+  $('#mcats').innerHTML=cats.map(c=>`<button class="chip" aria-pressed="${c===mCat}" data-c="${esc(c)}">${esc(c)}${c==='All'?'':' '+counts[c]}</button>`).join('');
+  const q=$('#mq').value.trim().toLowerCase();
+  const list=mItems.filter(it=>(mCat==='All'||it.cat===mCat)&&(!q||((it.name||'')+' '+it.cat+' '+(it.barcode||'')+' '+(it.cert||'')+' '+(it.note||'')).toLowerCase().includes(q)));
+  $('#mgrid').querySelectorAll('img').forEach(i=>i.src&&URL.revokeObjectURL(i.src));
+  $('#mgrid').innerHTML=list.length?list.map((it,i)=>`<button class="pc" data-i="${i}">${it.img?'<img alt="">':`<span class="noimg">${esc((it.cat||'?')[0])}</span>`}<div><b>${esc(it.name||it.cat)}</b><span>${esc(it.cat)}${it.cert?' · '+esc(it.cert):''}</span></div></button>`).join('')
+   :`<p class="meta" style="grid-column:1/-1">${mItems.length?'Nothing here yet.':'Your list is empty. Tap “+ Add photos” to add screenshots of halal products.'}</p>`;
+  $('#mgrid').querySelectorAll('.pc').forEach((b,i)=>{const it=list[+b.dataset.i];if(it.img&&b.querySelector('img'))b.querySelector('img').src=URL.createObjectURL(it.img);b.addEventListener('click',()=>viewItem(it));});
+}
+$('#mcats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){mCat=b.dataset.c;drawMine();}});
+$('#mq').addEventListener('input',drawMine);
+$('#madd').addEventListener('click',()=>$('#mfiles').click());
+$('#mfiles').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)openForm({blobs:fs});});
+
+const sheet=$('#sheet'),sbox=$('#sbox');
+function closeSheet(){sheet.hidden=true;sbox.querySelectorAll('img').forEach(i=>i.src.startsWith('blob:')&&URL.revokeObjectURL(i.src));sbox.innerHTML='';}
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet();});
+const opt=(arr,v)=>arr.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x||'None / not sure')}</option>`).join('');
+
+// Add or edit form. Nothing is saved until the person taps Save.
+async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit=null,imgUrl=''}){
+  if(!blobs.length&&imgUrl&&!edit){try{const r=await fetch(imgUrl);if(r.ok)blobs=[await r.blob()];}catch(_){}}
+  const many=blobs.length>1;
+  sbox.innerHTML=`<h3>${edit?'Edit product':many?'Add '+blobs.length+' products':'Save to My List'}</h3>
+   <div class="thumbs" id="fth"></div>${!blobs.length&&!edit?'<p class="meta">No photo — you can still save it.</p>':''}
+   <label for="fcat">Category</label><select id="fcat"><option value="">Choose a category…</option>${opt(CATS,cat||edit?.cat||'')}</select>
+   <label for="fname">Product name${many?' (optional — same for all)':''}</label><input type="text" id="fname" value="${esc(edit?.name??name)}" placeholder="e.g. Gardenia white bread">
+   ${many?'':`<label for="fbar">Barcode (optional)</label><input type="text" id="fbar" inputmode="numeric" value="${esc(edit?.barcode??barcode)}">`}
+   <label for="fcert">Halal certification</label><select id="fcert">${opt(CERTS,edit?.cert??cert)}</select>
+   <label for="fnote">Note (optional)</label><input type="text" id="fnote" value="${esc(edit?.note??note)}" placeholder="e.g. Bought at Supasave, 600g pack">
+   <p class="status" id="ferr"></p>
+   <div class="row"><button class="btn" id="fcancel">Cancel</button><button class="btn pri" id="fsave">Save</button></div>`;
+  const th=$('#fth');(edit?[edit.img].filter(Boolean):blobs).forEach(b=>{const i=new Image();i.src=URL.createObjectURL(b);i.alt='';th.appendChild(i);});
+  sheet.hidden=false;$('#fcat').focus();
+  $('#fcancel').addEventListener('click',closeSheet);
+  $('#fsave').addEventListener('click',async()=>{
+    const catv=$('#fcat').value;if(!catv){$('#ferr').textContent='Please choose a category.';$('#fcat').focus();return;}
+    $('#fsave').disabled=true;$('#ferr').textContent='Saving…';
+    const base={cat:catv,name:$('#fname').value.trim(),cert:$('#fcert').value,note:$('#fnote').value.trim()};
+    try{
+      if(edit){Object.assign(edit,base,{barcode:($('#fbar')?.value||'').replace(/\D/g,'')});await dbPut(edit);}
+      else{const src=blobs.length?blobs:[null];let n=0;
+        for(const b of src){n++;const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now()+n,...base,
+          barcode:many?'':($('#fbar')?.value||'').replace(/\D/g,'')};
+          if(b){it.img=await thumb(b);it.sig=(await sigsOf(it.img,false))[0];}
+          if(many&&base.name)it.name=base.name+' ('+n+')';
+          await dbPut(it);}}
+      closeSheet();await loadMine();
+      const o=$('#offerSave');if(o)o.closest('.card').innerHTML='<b style="color:var(--ok)">Saved to My List ✓</b>';
+      if(!edit&&$('#v-mine').hidden)status('Saved to My List ✓');
+    }catch(err){$('#ferr').textContent='Couldn’t save on this phone (storage may be full or blocked).';$('#fsave').disabled=false;}
+  });
+}
+function viewItem(it){
+  sbox.innerHTML=`${it.img?'<img class="big" id="vimg" alt="">':''}<h3 style="margin:12px 0 4px">${esc(it.name||it.cat)}</h3>
+   <p class="meta" style="margin:0">${esc(it.cat)}${it.cert?' · Halal: '+esc(it.cert):''}${it.barcode?' · Barcode '+esc(it.barcode):''}</p>
+   ${it.note?`<p>${esc(it.note)}</p>`:''}<p class="meta">Added ${new Date(it.at).toLocaleDateString()}</p>
+   <div class="row"><button class="btn" id="vclose">Close</button><button class="btn" id="vedit">Edit</button><button class="btn danger" id="vdel">Delete</button></div>`;
+  if(it.img)$('#vimg').src=URL.createObjectURL(it.img);
+  sheet.hidden=false;
+  $('#vclose').addEventListener('click',closeSheet);
+  $('#vedit').addEventListener('click',()=>openForm({edit:it}));
+  $('#vdel').addEventListener('click',()=>{const b=$('#vdel');
+    if(b.dataset.sure){dbDel(it.id).then(()=>{closeSheet();loadMine();});}
+    else{b.dataset.sure='1';b.textContent='Tap again to delete';}});
+}
+// Back up / share: one file with all items, which another phone can import
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);});
+$('#mexp').addEventListener('click',async()=>{
+  if(!mItems.length){status('');alertIn('Your list is empty.');return;}
+  const out=[];for(const it of mItems)out.push({...it,img:it.img?await b64(it.img):null});
+  const blob=new Blob([JSON.stringify({app:'halalscan',v:1,items:out})],{type:'application/json'});
+  const file=new File([blob],'my-halal-list.json',{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'My Halal List'});return;}}catch(e){if(e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-halal-list.json';document.body.appendChild(a);a.click();a.remove();
+});
+$('#mimp').addEventListener('click',()=>$('#mimpf').click());
+$('#mimpf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='halalscan'||!Array.isArray(j.items))throw 0;
+    let n=0;for(const it of j.items){if(!it.id||!it.cat)continue;if(it.img)it.img=await (await fetch(it.img)).blob();if(it.img&&!it.sig)it.sig=(await sigsOf(it.img,false))[0];await dbPut(it);n++;}
+    await loadMine();alertIn('Imported '+n+' products.');}
+  catch(_){alertIn('That file isn’t a Halal Scan list.');}});
+function alertIn(t){sbox.innerHTML=`<p>${esc(t)}</p><div class="row"><button class="btn pri" id="aok">OK</button></div>`;sheet.hidden=false;$('#aok').addEventListener('click',closeSheet);}
+loadMine();
+
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();});
 }
 </script>
