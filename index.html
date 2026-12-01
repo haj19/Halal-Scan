@@ -72,6 +72,8 @@ h3{font-size:17px;margin:18px 0 8px}
 mark{border-radius:4px;padding:0 2px}mark.haram{background:var(--badb);color:var(--bad)}mark.syubhah{background:var(--warnb);color:var(--warn)}
 .hist{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.japp{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.japp .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}.japp div{flex:1}.japp a.btn{flex:none;display:grid;place-items:center;text-decoration:none;min-height:44px;font-size:15px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}.chk input{width:20px;height:20px}
 .foot{font-size:13px;color:var(--mute);text-align:center;margin:20px 8px}
 a{color:var(--g)}
 </style>
@@ -101,6 +103,7 @@ a{color:var(--g)}
       </div>
       <input type="file" id="photo" accept="image/*" capture="environment" hidden>
       <p class="meta" style="margin:8px 0 0">Snap label: take a clear, close photo of the ingredients list (and the halal logo if it's on the same side).</p>
+      <label class="chk"><input type="checkbox" id="jp"> Label is in Japanese (原材料)</label>
       <div class="row">
         <input type="search" id="code" inputmode="numeric" placeholder="…or type barcode number" style="flex:2">
         <button class="btn" id="lookup">Look up</button>
@@ -129,6 +132,12 @@ a{color:var(--g)}
   </section>
 
   <div id="result"></div>
+
+  <div class="card" id="japan">
+    <h3 style="margin-top:0">In Japan 🇯🇵</h3>
+    <p class="meta" style="margin-top:0">Japan-specific halal apps with their own product databases. Use them alongside Halal Scan.</p>
+    <div id="japps"></div>
+  </div>
 
   <div class="card" id="histCard" hidden>
     <h3 style="margin-top:0">Recent checks</h3>
@@ -231,6 +240,25 @@ const W=[
 ['bone char|bone phosphate','Bone product','syubhah','Animal bones.'],
 ['shellac|confectioner.?s glaze','Shellac / glaze','syubhah','Insect resin; may contain alcohol.'],
 ];
+// Japanese keywords (matched with spaces removed)
+const JW=[
+['豚|ポーク|ラード|豚脂|ベーコン|ハム|豚肉|豚由来|チャーシュー','豚 Pork / lard','haram','Pork, lard, bacon or ham.'],
+['洋酒|日本酒|清酒|みりん|味醂|ワイン|ビール|ラム酒|ブランデー|リキュール|料理酒|酒粕','酒 Alcoholic drink / mirin','haram','Alcohol used as an ingredient (mirin and cooking sake count).'],
+['酒精|アルコール','酒精 Alcohol (ethanol)','haram','Added alcohol, often used as a preservative in Japan.'],
+['カルミン|コチニール','コチニール Carmine','haram','Insect-derived red dye.'],
+['ゼラチン','ゼラチン Gelatine','syubhah','Usually pork in Japan unless stated otherwise.'],
+['コラーゲン','コラーゲン Collagen','syubhah','Animal source — often pork.'],
+['乳化剤','乳化剤 Emulsifier','syubhah','Source not stated — may be animal fat.'],
+['ショートニング','ショートニング Shortening','syubhah','May contain animal fat.'],
+['動物性油脂|動物油脂|牛脂|ヘット','動物性油脂 Animal fat','syubhah','Halal only if from halal-slaughtered animals.'],
+['エキス|ブイヨン|だし|出汁','エキス Extract / stock','syubhah','Meat or pork extracts are very common in Japanese foods.'],
+['香料','香料 Flavouring','syubhah','May contain alcohol or animal extracts.'],
+['酵素','酵素 Enzymes','syubhah','Can be animal, microbial or plant.'],
+['グリセリン','グリセリン Glycerine','syubhah','Animal or plant fat.'],
+['牛肉|ビーフ|鶏肉|チキン|鶏|牛|羊','肉 Meat','syubhah','Halal only if slaughtered by Islamic rites — needs a halal logo.'],
+['ホエイ|乳清','乳清 Whey','syubhah','May involve animal rennet.'],
+['L-システイン|システイン','システイン L-cysteine','syubhah','Can come from human hair or feathers.'],
+];
 const RANK={halal:0,syubhah:1,haram:2};
 const ecodeMap=Object.fromEntries(E.map(e=>[e[0].toUpperCase(),e]));
 
@@ -249,6 +277,9 @@ function analyse(text){
       // skip "alcohol" phrases like "alcohol-free"/"no alcohol"
       if(w[1]==='Alcohol'&&/(alcohol|alkohol)[- ]free|no alcohol|tanpa alkohol|sugar alcohol/.test(t))continue;
       seen.add(w[1]);found.push({label:w[1],status:w[2],note:w[3],hit:mm[0]});}}
+  const tj=text.replace(/\s+/g,'');
+  for(const w of JW){const mm=tj.match(new RegExp(w[0]));
+    if(mm&&!seen.has(w[1])){seen.add(w[1]);found.push({label:w[1],status:w[2],note:w[3],hit:mm[0]});}}
   found.sort((a,b)=>RANK[b.status]-RANK[a.status]);
   return found;
 }
@@ -293,6 +324,15 @@ function drawHist(){$('#histCard').hidden=!H.length;
   $('#hist').innerHTML=H.map((h,i)=>`<div class="hist" data-i="${i}" tabindex="0"><span style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${col[h.st]}"></span>${esc(h.name||(h.text||'').slice(0,40)+'…')}</span><span class="meta">${new Date(h.at).toLocaleDateString()}</span></div>`).join('');}
 $('#hist').addEventListener('click',e=>{const d=e.target.closest('.hist');if(d){const h=H[+d.dataset.i];render(h);}});
 drawHist();
+
+// ---- Japan apps ----
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),isAnd=/Android/.test(navigator.userAgent);
+const JAPPS=[
+ {ic:'HJ',n:'Halal Japan',d:'Barcode scanner for Japanese products (subscription after free trial).',ios:'https://apps.apple.com/app/id1548302210',and:'https://play.google.com/store/search?q=Halal%20Japan&c=apps'},
+ {ic:'ハラ',n:'HALAL JAPAN ハラールジャパン',d:'Haram-free product search plus halal restaurants nearby.',ios:'https://apps.apple.com/app/id1581401516',and:'https://play.google.com/store/search?q=HALAL%20JAPAN%20%E3%83%8F%E3%83%A9%E3%83%BC%E3%83%AB%E3%82%B8%E3%83%A3%E3%83%91%E3%83%B3&c=apps'},
+ {ic:'HG',n:'Halal Gourmet Japan',d:'Halal restaurant finder with an ingredient check.',ios:'https://apps.apple.com/app/id1004830156',and:'https://play.google.com/store/apps/details?id=jp.halalgourmet.mobile'}];
+$('#japps').innerHTML=JAPPS.map(a=>{const u=isIOS?a.ios:a.and;
+  return `<div class="japp"><span class="ic">${a.ic}</span><div><b>${a.n}</b><span class="meta" style="display:block">${a.d}</span>${!isIOS&&!isAnd?`<span class="meta"><a href="${a.ios}">App Store</a> · <a href="${a.and}">Google Play</a></span>`:''}</div><a class="btn" href="${u}" target="_blank" rel="noopener">Get</a></div>`;}).join('');
 
 // ---- Tabs ----
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
@@ -360,7 +400,9 @@ function notFound(code,name){
 }
 
 // ---- Snap label: on-device text reading (Tesseract) + barcode from photo ----
-let ocr=null;
+let ocr=null,ocrLang='';
+try{$('#jp').checked=localStorage.getItem('halalscan.jp')==='1'}catch(_){}
+$('#jp').addEventListener('change',()=>{try{localStorage.setItem('halalscan.jp',$('#jp').checked?'1':'0')}catch(_){}});
 $('#snap').addEventListener('click',async()=>{await stopCam();$('#photo').click();});
 $('#photo').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -374,9 +416,12 @@ $('#photo').addEventListener('change',async e=>{
     try{if(window.Html5Qrcode){const h=new Html5Qrcode('reader-tmp',{verbose:false});code=await h.scanFile(f,false);}}catch(_){}
     if(!window.Tesseract){status('Text reader is still loading — try again in a moment.');return;}
     status('Loading text reader (first time takes ~20 seconds)…');
+    const lang=$('#jp').checked?'jpn+eng':'eng+msa';
+    if(ocr&&ocrLang!==lang){try{await ocr.terminate()}catch(_){}ocr=null;}
     if(!ocr){
-      try{ocr=await Tesseract.createWorker('eng+msa',1,{logger:m=>{if(m.status==='recognizing text')status('Reading label… '+Math.round(m.progress*100)+'%');}});}
-      catch(_){ocr=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')status('Reading label… '+Math.round(m.progress*100)+'%');}});}
+      const lg={logger:m=>{if(m.status==='recognizing text')status('Reading label… '+Math.round(m.progress*100)+'%');}};
+      try{ocr=await Tesseract.createWorker(lang,1,lg);ocrLang=lang;}
+      catch(_){ocr=await Tesseract.createWorker('eng',1,lg);ocrLang='eng';}
     }
     status('Reading label…');
     const {data}=await ocr.recognize(img);
@@ -384,7 +429,7 @@ $('#photo').addEventListener('change',async e=>{
     if(raw.length<15&&code){status('');lookup(code);return;}
     if(raw.length<15){status('Couldn’t read any text. Get closer, hold steady, avoid glare, and try again.');return;}
     const text=cleanIngr(raw);
-    const logo=/\bhalal\b/i.test(raw)?'The word “HALAL” appears on the label — check it’s a recognised logo (MUIB, JAKIM, MUIS)':'';
+    const logo=/\bhalal\b|ハラール|ハラル/i.test(raw)?'The word “HALAL” appears on the label — check it’s a recognised logo (MUIB, JAKIM, MUIS)':'';
     const found=analyse(text);
     status('');
     render({name:'Label photo',text,found,status:worst(found),barcode:code,logo:'',ocr:true,note:logo});
@@ -393,7 +438,7 @@ $('#photo').addEventListener('change',async e=>{
 });
 // Keep the part from "ingredients" onward if present; fix common OCR slips in E-numbers
 function cleanIngr(t){
-  const m=t.match(/(ingredients?|ramuan|bahan[- ]bahan|kandungan)\s*[:：]?/i);
+  const m=t.match(/(ingredients?|ramuan|bahan[- ]bahan|kandungan|原\s*材\s*料\s*名?)\s*[:：]?/i);
   if(m)t=t.slice(m.index);
   return t.replace(/\b[Ee]\s?([0-9OoIl]{3,4})\b/g,(a,d)=>'E'+d.replace(/[Oo]/g,'0').replace(/[Il]/g,'1'));
 }
@@ -407,7 +452,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='3';
+const APP_VERSION='4';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
