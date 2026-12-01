@@ -144,7 +144,7 @@ a{color:var(--g)}
     <div id="hist"></div>
   </div>
 
-  <p class="foot">Product data from Open Food Facts. A guide, not a fatwa. "Syubhah" items depend on their source — look for a recognised halal logo (e.g. MUIB Brunei, JAKIM, MUIS) or ask the maker. When in doubt, leave it out.</p>
+  <p class="foot">Product data from <a href="https://world.openfoodfacts.org">Open Food Facts</a>. E-code data includes <a href="https://halallens.no">HalalLens</a> (CC BY 4.0), checked against Halal Scan's own list — the stricter rating is used. A guide, not a fatwa. "Syubhah" items depend on their source — look for a recognised halal logo (e.g. MUIB Brunei, JAKIM, MUIS) or ask the maker. When in doubt, leave it out.</p>
 </main>
 
 <script>
@@ -261,6 +261,24 @@ const JW=[
 ];
 const RANK={halal:0,syubhah:1,haram:2};
 const ecodeMap=Object.fromEntries(E.map(e=>[e[0].toUpperCase(),e]));
+// Merge HalalLens dataset (CC BY 4.0). Where both lists rate a code, the stricter rating wins.
+const LBL={halal:'halal',syubhah:'doubtful (mushbooh)',haram:'haram'};
+let hlCount=0;
+fetch('ecodes.json').then(r=>r.ok?r.json():[]).then(list=>{
+  for(const [code,name,st,why,url] of list){
+    const k=code.toUpperCase(),mine=ecodeMap[k];
+    if(mine){
+      mine[4]=url;
+      if(st!==mine[2]){
+        if(RANK[st]>RANK[mine[2]]){mine[3]+=' HalalLens rates it '+LBL[st]+': '+why;mine[2]=st;}
+        else mine[3]+=' (HalalLens rates it '+LBL[st]+'; Halal Scan uses the stricter rating.)';
+      }
+    }else{const e=[k,name,st,why,url];ecodeMap[k]=e;E.push(e);}
+    hlCount++;
+  }
+  E.sort((a,b)=>parseInt(a[0].slice(1))-parseInt(b[0].slice(1))||a[0].localeCompare(b[0]));
+  if(typeof drawE==='function')drawE();
+}).catch(()=>{});
 
 function analyse(text){
   const t=' '+text.toLowerCase().replace(/\s+/g,' ')+' ';
@@ -268,10 +286,10 @@ function analyse(text){
   // E-codes / INS codes
   const re=/\b(?:e|ins)\s?-?\s?(\d{3,4}[a-f]?)\b/gi;let m;
   while((m=re.exec(t))){const k='E'+m[1].toLowerCase();const e=ecodeMap[k.toUpperCase()]||ecodeMap['E'+m[1].replace(/[a-f]$/i,'')];
-    if(e&&!seen.has(e[0])){seen.add(e[0]);found.push({label:e[0]+' '+e[1],status:e[2],note:e[3],hit:m[0].trim()});}}
+    if(e&&!seen.has(e[0])){seen.add(e[0]);found.push({label:e[0]+' '+e[1],status:e[2],note:e[3],hit:m[0].trim(),url:e[4]});}}
   // bare numbers in brackets like (471)
   const re2=/\((\d{3,4}[a-f]?)\)/g;
-  while((m=re2.exec(t))){const e=ecodeMap['E'+m[1].toUpperCase()];if(e&&!seen.has(e[0])){seen.add(e[0]);found.push({label:e[0]+' '+e[1],status:e[2],note:e[3],hit:m[0]});}}
+  while((m=re2.exec(t))){const e=ecodeMap['E'+m[1].toUpperCase()];if(e&&!seen.has(e[0])){seen.add(e[0]);found.push({label:e[0]+' '+e[1],status:e[2],note:e[3],hit:m[0],url:e[4]});}}
   for(const w of W){const r=new RegExp(w[0],'i');const mm=t.match(r);
     if(mm&&!seen.has(w[1])){
       // skip "alcohol" phrases like "alcohol-free"/"no alcohol"
@@ -300,14 +318,14 @@ function render(r){
   let st=r.status;
   if(r.logo&&st==='syubhah')st='halal_cert';
   const v=st==='halal_cert'?['v-ok','CERTIFIED','Halal logo found','Doubtful items are covered by the halal certification ('+esc(r.logo)+'). Check the logo is genuine.']:V[st];
-  const items=r.found.map(f=>`<div class="item"><span class="tag t-${f.status}">${f.status==='syubhah'?'Syubhah':f.status==='haram'?'Haram':'Halal'}</span><div><b>${esc(f.label)}</b><span class="d">${esc(f.note)}</span></div></div>`).join('');
+  const items=r.found.map(f=>`<div class="item"><span class="tag t-${f.status}">${f.status==='syubhah'?'Syubhah':f.status==='haram'?'Haram':'Halal'}</span><div><b>${esc(f.label)}</b><span class="d">${esc(f.note)}</span>${/^https:\/\//.test(f.url||'')?` <a class="d" href="${esc(f.url)}" target="_blank" rel="noopener">Source</a>`:''}</div></div>`).join('');
   $('#result').innerHTML=`<div class="card">
    <div class="verdict ${v[0]}"><div class="seal">${v[1]}</div><div><h2>${v[2]}</h2><p>${v[3]}</p></div></div>
    ${r.name?`<div class="prod">${/^https:\/\//.test(r.img||'')?`<img src="${esc(r.img)}" alt="">`:''}<h3 style="margin:0">${esc(r.name)}</h3></div>`:''}
    ${r.barcode?`<p class="meta">Barcode ${esc(r.barcode)} · <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(r.barcode)}">Look up on Open Food Facts</a></p>`:''}
    ${r.logo&&st!=='halal_cert'?`<p class="meta">Halal logo seen: ${esc(r.logo)}</p>`:''}
    ${r.note?`<p class="meta">${esc(r.note)}</p>`:''}${r.ocr?`<div class="row"><button class="btn" id="fix">Text wrong? Fix &amp; re-check</button></div>`:''}${r.ai?`<h3>Claude's note</h3><p class="meta">${esc(r.ai)}</p>`:''}
-   <h3>Flagged ingredients</h3>${items||'<p class="meta">None flagged.</p>'}
+   <h3>Ingredients checked</h3>${items||'<p class="meta">None flagged.</p>'}
    ${r.text?`<h3>Ingredients read</h3><div class="ingr">${highlight(r.text,r.found)}</div>`:''}
   </div>`;
   const fx=$('#fix');if(fx)fx.addEventListener('click',()=>{$('#txt').value=r.text;$('#tab-type').click();$('#txt').focus();});
@@ -347,9 +365,11 @@ $('#check').addEventListener('click',()=>{const text=$('#txt').value.trim();if(!
 
 // ---- E-code tab ----
 function drawE(){const q=$('#q').value.trim().toLowerCase();
-  const all=[...E.map(e=>({k:e[0],n:e[1],s:e[2],d:e[3]})),...W.map(w=>({k:'',n:w[1],s:w[2],d:w[3],src:w[0]}))];
-  const list=all.filter(x=>!q||(x.k+' '+x.n+' '+x.d).toLowerCase().includes(q)||(x.src&&new RegExp(x.src,'i').test(q)));
-  $('#elist').innerHTML=list.map(x=>`<div class="item"><span class="tag t-${x.s}">${x.s==='syubhah'?'Syubhah':x.s==='haram'?'Haram':'Halal'}</span><div><b>${esc((x.k?x.k+' · ':'')+x.n)}</b><span class="d">${esc(x.d)}</span></div></div>`).join('')||'<p class="meta">No match. Codes not listed are generally plant, mineral or synthetic — still check the label.</p>';}
+  const all=[...E.map(e=>({k:e[0],n:e[1],s:e[2],d:e[3],u:e[4]})),...W.map(w=>({k:'',n:w[1],s:w[2],d:w[3],src:w[0]}))];
+  const full=all.filter(x=>!q||(x.k+' '+x.n+' '+x.d).toLowerCase().includes(q)||(x.src&&new RegExp(x.src,'i').test(q))||(x.k&&x.k.toLowerCase()==='e'+q.replace(/^e/,'')));
+  full.sort((a,b)=>RANK[b.s]-RANK[a.s]);
+  const list=full.slice(0,q?200:60);
+  $('#elist').innerHTML=list.map(x=>`<div class="item"><span class="tag t-${x.s}">${x.s==='syubhah'?'Syubhah':x.s==='haram'?'Haram':'Halal'}</span><div><b>${esc((x.k?x.k+' · ':'')+x.n)}</b><span class="d">${esc(x.d)}</span>${/^https:\/\//.test(x.u||'')?` <a class="d" href="${esc(x.u)}" target="_blank" rel="noopener">Source</a>`:''}</div></div>`).join('')+(full.length>list.length?`<p class="meta">Showing ${list.length} of ${full.length}. Search to narrow down.</p>`:'')||'<p class="meta">No match. Codes not listed are generally plant, mineral or synthetic — still check the label.</p>';}
 $('#q').addEventListener('input',drawE);drawE();
 
 // ---- Scan tab: live camera + Open Food Facts ----
@@ -452,7 +472,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='4';
+const APP_VERSION='5';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
