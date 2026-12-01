@@ -72,7 +72,7 @@ h3{font-size:17px;margin:18px 0 8px}
 mark{border-radius:4px;padding:0 2px}mark.haram{background:var(--badb);color:var(--bad)}mark.syubhah{background:var(--warnb);color:var(--warn)}
 .hist{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
-.japp{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.japp .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}.japp div{flex:1}.japp a.btn{flex:none;display:grid;place-items:center;text-decoration:none;min-height:44px;font-size:15px}
+.japp{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.japp .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px}.japp div{flex:1}.japp a.btn{flex:none;display:grid;place-items:center;text-decoration:none;min-height:44px;font-size:15px}
 .chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}.chk input{width:20px;height:20px}
 .tabs button{padding:0 4px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -172,8 +172,10 @@ a{color:var(--g)}
 
   <div class="card" id="japan">
     <h3 style="margin-top:0">In Japan 🇯🇵</h3>
-    <p class="meta" style="margin-top:0">Japan-specific halal apps with their own product databases. Use them alongside Halal Scan.</p>
+    <p class="meta" style="margin-top:0">Halal apps and official lists for Japan. Use them alongside Halal Scan — a certificate from a recognised body beats any app verdict.</p>
     <div id="japps"></div>
+    <h3>Halal lists &amp; references</h3>
+    <div id="jrefs"></div>
   </div>
 
   <div class="card" id="histCard" hidden>
@@ -391,7 +393,14 @@ const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),isAnd=/Android/.test(na
 const JAPPS=[
  {ic:'HJ',n:'Halal Japan',d:'Barcode scanner for Japanese products (subscription after free trial).',ios:'https://apps.apple.com/app/id1548302210',and:'https://play.google.com/store/search?q=Halal%20Japan&c=apps'},
  {ic:'ハラ',n:'HALAL JAPAN ハラールジャパン',d:'Haram-free product search plus halal restaurants nearby.',ios:'https://apps.apple.com/app/id1581401516',and:'https://play.google.com/store/search?q=HALAL%20JAPAN%20%E3%83%8F%E3%83%A9%E3%83%BC%E3%83%AB%E3%82%B8%E3%83%A3%E3%83%91%E3%83%B3&c=apps'},
+ {ic:'MK',n:'Mustakshif',d:'Free halal barcode scanner with a large worldwide product database, including Japan.',ios:'https://apps.apple.com/app/id6446630782',and:'https://play.google.com/store/search?q=Mustakshif%20halal&c=apps'},
  {ic:'HG',n:'Halal Gourmet Japan',d:'Halal restaurant finder with an ingredient check.',ios:'https://apps.apple.com/app/id1004830156',and:'https://play.google.com/store/apps/details?id=jp.halalgourmet.mobile'}];
+const JREFS=[
+ {ic:'JHA',n:'Japan Halal Association — certified list',d:'Official list of companies and products certified by NPO Japan Halal Association (Osaka, JAKIM-approved). Check scope notes, e.g. some items are certified for one factory only.',u:'https://jhalal.com/en/halal-cert-en/halalco_list-en'},
+ {ic:'MK',n:'Mustakshif — products in Japan',d:'Searchable list of products sold in Japan, by category, brand and name.',u:'https://www.mustakshif.com/list-of-products/list-of-products-in-japan'},
+ {ic:'IG',n:'Instagram — Japan halal products (1)',d:'Saved Instagram post.',u:'https://www.instagram.com/p/DX1OEHtD132/'},
+ {ic:'IG',n:'Instagram — Japan halal products (2)',d:'Saved Instagram post.',u:'https://www.instagram.com/p/DXUPFC5Dxyj/'}];
+$('#jrefs').innerHTML=JREFS.map(a=>`<div class="japp"><span class="ic">${a.ic}</span><div><b>${a.n}</b><span class="meta" style="display:block">${a.d}</span></div><a class="btn" href="${a.u}" target="_blank" rel="noopener">Open</a></div>`).join('');
 $('#japps').innerHTML=JAPPS.map(a=>{const u=isIOS?a.ios:a.and;
   return `<div class="japp"><span class="ic">${a.ic}</span><div><b>${a.n}</b><span class="meta" style="display:block">${a.d}</span>${!isIOS&&!isAnd?`<span class="meta"><a href="${a.ios}">App Store</a> · <a href="${a.and}">Google Play</a></span>`:''}</div><a class="btn" href="${u}" target="_blank" rel="noopener">Get</a></div>`;}).join('');
 
@@ -460,7 +469,7 @@ async function lookup(code,keepBlob){
 function notFound(code,name){
   $('#result').innerHTML=`<div class="card"><div class="verdict v-warn"><div class="seal">NOT FOUND</div><div><h2>${name?esc(name):'Product not in database'}</h2><p>No ingredient list for barcode ${esc(code)}. Type the ingredients from the pack instead.</p></div></div>
    <div class="row"><button class="btn pri" id="toType">Type ingredients</button></div>
-   <p class="meta">You can also add it at <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}">Open Food Facts</a> to help others.</p></div>`;
+   <p class="meta">Japanese product? Check the <a href="https://jhalal.com/en/halal-cert-en/halalco_list-en" target="_blank" rel="noopener">Japan Halal Association list</a> or <a href="https://www.mustakshif.com/list-of-products/list-of-products-in-japan" target="_blank" rel="noopener">Mustakshif Japan list</a>. You can also add it at <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}">Open Food Facts</a> to help others.</p></div>`;
   $('#toType').addEventListener('click',()=>$('#tab-type').click());
 }
 
@@ -523,7 +532,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='7';
+const APP_VERSION='8';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
