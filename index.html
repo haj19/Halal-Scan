@@ -406,6 +406,11 @@ async function prep(f){
   for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.4+128));p[i]=p[i+1]=p[i+2]=g;}
   x.putImageData(d,0,0);return c;
 }
+// Auto-update: if a newer version is published, reload once to get it
+const APP_VERSION='3';
+fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
+  if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
+  if(!done)location.reload();}}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();});
 }
 </script>
