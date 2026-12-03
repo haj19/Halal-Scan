@@ -92,6 +92,8 @@ mark{border-radius:4px;padding:0 2px}mark.haram{background:var(--badb);color:var
 .big{width:100%;max-height:50vh;object-fit:contain;border-radius:14px;background:#fff}
 .mine{border:2px solid var(--ok)}.mine .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
+.jguide{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.jguide summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.jt{width:100%;border-collapse:collapse;font-size:14px}.jt td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}.jt td:first-child{font-weight:700;white-space:nowrap}.jt td:nth-child(2){color:var(--mute);font-style:italic}
 .foot{font-size:13px;color:var(--mute);text-align:center;margin:20px 8px}
 a{color:var(--g)}
 </style>
@@ -174,6 +176,22 @@ a{color:var(--g)}
     <h3 style="margin-top:0">In Japan 🇯🇵</h3>
     <p class="meta" style="margin-top:0">Halal apps and official lists for Japan. Use them alongside Halal Scan — a certificate from a recognised body beats any app verdict.</p>
     <div id="japps"></div>
+    <details class="jguide"><summary><b>How to read a Japanese label</b></summary>
+      <p class="meta">Find the <b>原材料名</b> (genzairyōmei — ingredients) block.</p>
+      <p><b style="color:var(--bad)">Stop</b></p>
+      <table class="jt"><tr><td>豚肉 / ポーク</td><td>butaniku / pōku</td><td>Pork</td></tr>
+      <tr><td>ラード / 豚脂</td><td>rādo / tonshi</td><td>Lard</td></tr>
+      <tr><td>酒精</td><td>shusei</td><td>Ethanol (preservative)</td></tr>
+      <tr><td>洋酒 / ラム酒 / ワイン</td><td>yōshu / ramushu / wain</td><td>Liquor, rum, wine — chocolates, cakes</td></tr>
+      <tr><td>みりん</td><td>mirin</td><td>Sweet cooking wine</td></tr></table>
+      <p><b style="color:var(--warn)">Check further</b> — plant or animal, often not stated</p>
+      <table class="jt"><tr><td>ゼラチン</td><td>zerachin</td><td>Gelatine (pork, cattle or fish)</td></tr>
+      <tr><td>乳化剤</td><td>nyūkazai</td><td>Emulsifier</td></tr>
+      <tr><td>ショートニング</td><td>shōtoningu</td><td>Shortening</td></tr>
+      <tr><td>動物性油脂</td><td>dōbutsusei yushi</td><td>Animal fat</td></tr>
+      <tr><td>香料</td><td>kōryō</td><td>Flavouring</td></tr></table>
+      <p><b>Also look near the allergen list</b> for <b>本品は豚肉を使用した製品と共通の設備で製造しています</b> — “made on equipment shared with pork products”. The recipe can be pork-free and still carry this; the choice is yours.</p>
+    </details>
     <h3>Halal lists &amp; references</h3>
     <div id="jrefs"></div>
   </div>
@@ -282,22 +300,22 @@ const W=[
 ];
 // Japanese keywords (matched with spaces removed)
 const JW=[
-['豚|ポーク|ラード|豚脂|ベーコン|ハム|豚肉|豚由来|チャーシュー','豚 Pork / lard','haram','Pork, lard, bacon or ham.'],
-['洋酒|日本酒|清酒|みりん|味醂|ワイン|ビール|ラム酒|ブランデー|リキュール|料理酒|酒粕','酒 Alcoholic drink / mirin','haram','Alcohol used as an ingredient (mirin and cooking sake count).'],
-['酒精|アルコール','酒精 Alcohol (ethanol)','haram','Added alcohol, often used as a preservative in Japan.'],
-['カルミン|コチニール','コチニール Carmine','haram','Insect-derived red dye.'],
-['ゼラチン','ゼラチン Gelatine','syubhah','Usually pork in Japan unless stated otherwise.'],
-['コラーゲン','コラーゲン Collagen','syubhah','Animal source — often pork.'],
-['乳化剤','乳化剤 Emulsifier','syubhah','Source not stated — may be animal fat.'],
-['ショートニング','ショートニング Shortening','syubhah','May contain animal fat.'],
-['動物性油脂|動物油脂|牛脂|ヘット','動物性油脂 Animal fat','syubhah','Halal only if from halal-slaughtered animals.'],
-['エキス|ブイヨン|だし|出汁','エキス Extract / stock','syubhah','Meat or pork extracts are very common in Japanese foods.'],
-['香料','香料 Flavouring','syubhah','May contain alcohol or animal extracts.'],
-['酵素','酵素 Enzymes','syubhah','Can be animal, microbial or plant.'],
-['グリセリン','グリセリン Glycerine','syubhah','Animal or plant fat.'],
-['牛肉|ビーフ|鶏肉|チキン|鶏|牛|羊','肉 Meat','syubhah','Halal only if slaughtered by Islamic rites — needs a halal logo.'],
-['ホエイ|乳清','乳清 Whey','syubhah','May involve animal rennet.'],
-['L-システイン|システイン','システイン L-cysteine','syubhah','Can come from human hair or feathers.'],
+['豚|ポーク|ラード|豚脂|ベーコン|ハム|豚肉|豚由来|チャーシュー','豚肉 / ポーク / ラード — Pork / lard (butaniku, pōku, rādo, tonshi)','haram','Pork, lard (豚脂), bacon or ham.'],
+['洋酒|日本酒|清酒|みりん|味醂|ワイン|ビール|ラム酒|ブランデー|リキュール|料理酒|酒粕','洋酒 / ラム酒 / ワイン / みりん — Alcohol (yōshu, ramushu, wain, mirin)','haram','Liquor, rum, wine or mirin (sweet cooking wine) as an ingredient — common in chocolates, cakes and sauces.'],
+['酒精|アルコール','酒精 — Ethanol (shusei)','haram','Alcohol used as a preservative — very common in Japanese foods.'],
+['カルミン|コチニール','コチニール — Carmine (kochinīru)','haram','Insect-derived red dye.'],
+['ゼラチン','ゼラチン — Gelatine (zerachin)','syubhah','Can be from pork, cattle or fish — the label usually does not say which.'],
+['コラーゲン','コラーゲン — Collagen (korāgen)','syubhah','Animal source — often pork.'],
+['乳化剤','乳化剤 — Emulsifier (nyūkazai)','syubhah','Can be from plants or animals; the label often does not say which.'],
+['ショートニング','ショートニング — Shortening (shōtoningu)','syubhah','Can be from plants or animal fat; the label often does not say which.'],
+['動物性油脂|動物油脂|牛脂|ヘット','動物性油脂 — Animal fat (dōbutsusei yushi)','syubhah','Halal only if from halal-slaughtered animals.'],
+['エキス|ブイヨン|だし|出汁','エキス — Extract / stock (ekisu)','syubhah','Meat or pork extracts are very common in Japanese foods.'],
+['香料','香料 — Flavouring (kōryō)','syubhah','May contain alcohol or animal extracts; the label often does not say which.'],
+['酵素','酵素 — Enzymes (kōso)','syubhah','Can be animal, microbial or plant.'],
+['グリセリン','グリセリン — Glycerine (guriserin)','syubhah','Animal or plant fat.'],
+['牛肉|ビーフ|鶏肉|チキン|鶏|牛|羊','肉 — Meat (niku)','syubhah','Halal only if slaughtered by Islamic rites — needs a halal logo.'],
+['ホエイ|乳清','乳清 — Whey (nyūsei)','syubhah','May involve animal rennet.'],
+['L-システイン|システイン','システイン — L-cysteine (shisutein)','syubhah','Can come from human hair or feathers.'],
 ];
 const RANK={halal:0,syubhah:1,haram:2};
 const ecodeMap=Object.fromEntries(E.map(e=>[e[0].toUpperCase(),e]));
@@ -320,9 +338,16 @@ fetch('ecodes.json').then(r=>r.ok?r.json():[]).then(list=>{
   if(typeof drawE==='function')drawE();
 }).catch(()=>{});
 
+// Shared-equipment notices mention pork without it being an ingredient: report them separately
+const SHARED_JP=/[^。．.\n]*(共通|同じ|同一)[^。．.\n]{0,15}(設備|ライン|工場)[^。．.\n]*[。．.]?/g;
+const SHARED_EN=/[^.\n]*\b(shared|same)\s+(equipment|line|facility|factory)[^.\n]*\.?|[^.\n]*\b(equipment|line|facility|factory)\s+(also\s+)?(handles|processes|used for)[^.\n]*\.?/gi;
 function analyse(text){
-  const t=' '+text.toLowerCase().replace(/\s+/g,' ')+' ';
   const found=[],seen=new Set();
+  const notes=[];
+  const strip=re=>{text=text.replace(re,m=>{if(/豚|pork|pig|lard/i.test(m)){notes.push(m);return ' ';}return m;});};
+  strip(SHARED_JP);strip(SHARED_EN);
+  if(notes.length){seen.add('shared');found.push({label:'⚠ Shared equipment with pork (共通の設備)',status:'syubhah',note:'Made on equipment shared with pork products (“本品は豚肉を使用した製品と共通の設備で製造しています”). The recipe itself may be pork-free; whether that is acceptable is your decision.',hit:notes[0].trim().slice(0,40)});}
+  const t=' '+text.toLowerCase().replace(/\s+/g,' ')+' ';
   // E-codes / INS codes
   const re=/\b(?:e|ins)\s?-?\s?(\d{3,4}[a-f]?)\b/gi;let m;
   while((m=re.exec(t))){const k='E'+m[1].toLowerCase();const e=ecodeMap[k.toUpperCase()]||ecodeMap['E'+m[1].replace(/[a-f]$/i,'')];
@@ -394,6 +419,7 @@ const JAPPS=[
  {ic:'HJ',n:'Halal Japan',d:'Barcode scanner for Japanese products (subscription after free trial).',ios:'https://apps.apple.com/app/id1548302210',and:'https://play.google.com/store/search?q=Halal%20Japan&c=apps'},
  {ic:'ハラ',n:'HALAL JAPAN ハラールジャパン',d:'Haram-free product search plus halal restaurants nearby.',ios:'https://apps.apple.com/app/id1581401516',and:'https://play.google.com/store/search?q=HALAL%20JAPAN%20%E3%83%8F%E3%83%A9%E3%83%BC%E3%83%AB%E3%82%B8%E3%83%A3%E3%83%91%E3%83%B3&c=apps'},
  {ic:'MK',n:'Mustakshif',d:'Free halal barcode scanner with a large worldwide product database, including Japan.',ios:'https://apps.apple.com/app/id6446630782',and:'https://play.google.com/store/search?q=Mustakshif%20halal&c=apps'},
+ {ic:'HN',n:'Halal Navi',d:'Free: halal restaurants, prayer rooms and Muslim-friendly places across Japan.',ios:'https://apps.apple.com/search?term=Halal%20Navi',and:'https://play.google.com/store/search?q=Halal%20Navi&c=apps'},
  {ic:'HG',n:'Halal Gourmet Japan',d:'Halal restaurant finder with an ingredient check.',ios:'https://apps.apple.com/app/id1004830156',and:'https://play.google.com/store/apps/details?id=jp.halalgourmet.mobile'}];
 const JREFS=[
  {ic:'JHA',n:'Japan Halal Association — certified list',d:'Official list of companies and products certified by NPO Japan Halal Association (Osaka, JAKIM-approved). Check scope notes, e.g. some items are certified for one factory only.',u:'https://jhalal.com/en/halal-cert-en/halalco_list-en'},
@@ -532,7 +558,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='8';
+const APP_VERSION='9';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
