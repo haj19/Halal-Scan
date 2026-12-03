@@ -97,6 +97,8 @@ mark{border-radius:4px;padding:0 2px}mark.haram{background:var(--badb);color:var
 .dban{margin-top:12px;background:var(--ok);color:#fff;font-weight:800;font-size:20px;text-align:center;padding:10px;border-radius:12px}
 .dsec{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px}.dlab{font-size:13px;font-weight:700;color:var(--mute);margin-bottom:6px}
 .dchips{display:flex;flex-wrap:wrap;gap:6px}.dchip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}.dchip.g{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.dban.chk2{background:var(--g)}
+.xchk{margin-top:12px;border:2px solid var(--ok);background:var(--okb);border-radius:14px;padding:10px 14px}.xchk b{color:var(--ok)}
 .foot{font-size:13px;color:var(--mute);text-align:center;margin:20px 8px}
 a{color:var(--g)}
 </style>
@@ -403,6 +405,10 @@ function render(r){
     $('#result').appendChild(c);
     c.querySelector('#offerSave').addEventListener('click',()=>openForm({shops:[...new Set((r.stores||[]).map(toShop).filter(Boolean))],shopOther:(r.stores||[]).filter(x=>!toShop(x)).join(', '),brand:r.det?.brand||'',company:r.det?.company||'',origin:r.det?.origin||'',name:r.name&&r.name!=='Label photo'?r.name:'',barcode:r.barcode||'',cert:r.logo?'Halal logo on pack':'',blobs:lastScan.blob?[lastScan.blob]:[],imgUrl:r.img||''}));
     c.querySelector('#offerNo').addEventListener('click',()=>c.remove());}
+  if(st==='syubhah'&&r.barcode&&!r.noOffer){const c=document.createElement('div');c.className='card';
+    c.innerHTML='<b>Checked this somewhere else?</b><p class="meta" style="margin:4px 0 0">If another halal app or the manufacturer has confirmed it, save that here. Next time you scan this barcode, the result shows it next to the Syubhah check.</p><div class="row"><button class="btn pri" id="offerChk">Mark as checked</button></div>';
+    $('#result').appendChild(c);
+    c.querySelector('#offerChk').addEventListener('click',()=>openForm({shops:[...new Set((r.stores||[]).map(toShop).filter(Boolean))],shopOther:(r.stores||[]).filter(x=>!toShop(x)).join(', '),brand:r.det?.brand||'',company:r.det?.company||'',origin:r.det?.origin||'',name:r.name||'',barcode:r.barcode,cert:'Checked in another app',imgUrl:r.img||'',cat:/cheese|milk|dairy|yogh?urt|チーズ|乳/i.test((r.det?.category||'')+' '+(r.name||''))?'Milk & Dairy':''}));}
   const fx=$('#fix');if(fx)fx.addEventListener('click',()=>{$('#txt').value=r.text;$('#tab-type').click();$('#txt').focus();});
   $('#result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
   saveHist(r,st);
@@ -569,7 +575,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='12';
+const APP_VERSION='13';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
@@ -581,7 +587,9 @@ const SHOPS=[...Object.keys(SHOPJP),'Supermarket','Airport'];
 const shopName=x=>SHOPJP[x]?x+' ('+SHOPJP[x]+')':x;
 // Map store names from Open Food Facts (English or Japanese) onto our shop list
 const toShop=x=>{const l=x.toLowerCase().replace(/[\s・-]/g,'');for(const k of SHOPS){if(l.includes(k.toLowerCase().replace(/[\s-]/g,''))||(SHOPJP[k]&&x.includes(SHOPJP[k])))return k;}if(/seven|セブン/.test(l))return '7-Eleven';if(/donki|ドンキ/.test(l))return 'Don Quijote';if(/aeon|イオン/.test(l))return 'AEON';return '';};
-const CERTS=['','MUIB Brunei','JAKIM Malaysia','MUIS Singapore','MUI Indonesia','Japan halal body','Halal logo on pack','Other'];
+const CERTS=['','MUIB Brunei','JAKIM Malaysia','MUIS Singapore','MUI Indonesia','Japan halal body','Halal logo on pack','Checked in another app','Confirmed by manufacturer','Other'];
+// "Checked" = someone looked into it, but it is not a certificate from a halal body
+const CHECKED=['Checked in another app','Confirmed by manufacturer'];const isChk=c=>CHECKED.includes(c);
 let mItems=[],mCat='All',dbp=null;
 function db(){return dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('halalscan',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e)}}));}
 async function dbAll(){const d=await db();return new Promise((ok,no)=>{const q=d.transaction('items').objectStore('items').getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>no(q.error);});}
@@ -617,9 +625,15 @@ async function showMine({barcode='',sigs=null,text='',keep=false}){
       const n=w.filter(x=>t.includes(x)).length;if(w.length&&(n>=2||(n===1&&w.length===1&&w[0].length>=6)))why='Name matches';}
     if(why)hits.push({it,why});}
   const old=$('#mineHit');if(old)old.remove();
+  const ox=$('#xchk');if(ox)ox.remove();
+  const xc=hits.find(h=>h.why==='Same barcode'&&isChk(h.it.cert));
+  const vd=$('#result .verdict');
+  if(xc&&vd){const it=xc.it,d=document.createElement('div');d.className='xchk';d.id='xchk';
+    d.innerHTML=`<b>✓ Checked elsewhere</b><div>${esc(it.cert)}${it.chk?': <b>'+esc(it.chk)+'</b>':''}</div><div class="meta">${it.chkAt?'You saved this on '+new Date(it.chkAt).toLocaleDateString()+'. ':''}Halal Scan's own label check stays as shown above. This is not a certificate from a halal body.</div>`;
+    vd.after(d);const oc=$('#offerChk');if(oc)oc.closest('.card').remove();}
   if(!hits.length)return 0;
   const c=document.createElement('div');c.className='card mine';c.id='mineHit';
-  c.innerHTML=`<h3 style="margin-top:0;color:var(--ok)">✓ Found in My Halal List (${hits.length})</h3><div class="grid">${hits.slice(0,6).map((h,i)=>`<button class="pc" data-i="${i}"><img alt="" data-k="${esc(h.it.id)}"><div><b>${esc(h.it.name||h.it.cat)}</b><span>${esc(h.it.cat)} · ${esc(h.why)}${h.it.shops&&h.it.shops.length?' · 🛒 '+esc(h.it.shops.join(', ')):''}</span></div></button>`).join('')}</div>
+  c.innerHTML=`<h3 style="margin-top:0;color:var(--ok)">✓ Found in My Halal List (${hits.length})</h3><div class="grid">${hits.slice(0,6).map((h,i)=>`<button class="pc" data-i="${i}">${h.it.img?`<img alt="" data-k="${esc(h.it.id)}">`:`<span class="noimg">${esc((h.it.cat||'?')[0])}</span>`}<div><b>${esc(h.it.name||h.it.cat)}</b><span>${esc(h.it.cat)} · ${esc(h.why)}${h.it.shops&&h.it.shops.length?' · 🛒 '+esc(h.it.shops.join(', ')):''}</span></div></button>`).join('')}</div>
    <p class="meta">“Looks like” matches are a guide — check it's the same product and size.</p>`;
   const res=$('#result');res.prepend(c);
   c.querySelectorAll('img[data-k]').forEach(im=>{const it=mItems.find(x=>x.id===im.dataset.k);if(it&&it.img)im.src=URL.createObjectURL(it.img);});
@@ -633,9 +647,9 @@ function drawMine(){
   const cats=['All',...CATS.filter(c=>counts[c])];if(!cats.includes(mCat))mCat='All';
   $('#mcats').innerHTML=cats.map(c=>`<button class="chip" aria-pressed="${c===mCat}" data-c="${esc(c)}">${esc(c)}${c==='All'?'':' '+counts[c]}</button>`).join('');
   const q=$('#mq').value.trim().toLowerCase();
-  const list=mItems.filter(it=>(mCat==='All'||it.cat===mCat)&&(!q||((it.name||'')+' '+it.cat+' '+(it.barcode||'')+' '+(it.cert||'')+' '+(it.note||'')+' '+(it.shops||[]).join(' ')+' '+(it.shopOther||'')).toLowerCase().includes(q)));
+  const list=mItems.filter(it=>(mCat==='All'||it.cat===mCat)&&(!q||((it.name||'')+' '+it.cat+' '+(it.barcode||'')+' '+(it.cert||'')+' '+(it.chk||'')+' '+(it.note||'')+' '+(it.shops||[]).join(' ')+' '+(it.shopOther||'')).toLowerCase().includes(q)));
   $('#mgrid').querySelectorAll('img').forEach(i=>i.src&&URL.revokeObjectURL(i.src));
-  $('#mgrid').innerHTML=list.length?list.map((it,i)=>`<button class="pc" data-i="${i}">${it.img?'<img alt="">':`<span class="noimg">${esc((it.cat||'?')[0])}</span>`}<div><b>${esc(it.name||it.cat)}</b><span>${esc(it.cat)}${it.cert?' · '+esc(it.cert):''}</span></div></button>`).join('')
+  $('#mgrid').innerHTML=list.length?list.map((it,i)=>`<button class="pc" data-i="${i}">${it.img?'<img alt="">':`<span class="noimg">${esc((it.cat||'?')[0])}</span>`}<div><b>${esc(it.name||it.cat)}</b><span>${esc(it.cat)}${it.cert?' · '+esc(isChk(it.cert)?'Checked: '+(it.chk||it.cert):it.cert):''}</span></div></button>`).join('')
    :`<p class="meta" style="grid-column:1/-1">${mItems.length?'Nothing here yet.':'Your list is empty. Tap “+ Add photos” to add screenshots of halal products.'}</p>`;
   $('#mgrid').querySelectorAll('.pc').forEach((b,i)=>{const it=list[+b.dataset.i];if(it.img&&b.querySelector('img'))b.querySelector('img').src=URL.createObjectURL(it.img);b.addEventListener('click',()=>viewItem(it));});
 }
@@ -651,7 +665,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)close
 const opt=(arr,v)=>arr.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x||'None / not sure')}</option>`).join('');
 
 // Add or edit form. Nothing is saved until the person taps Save.
-async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit=null,imgUrl='',shops=[],shopOther='',brand='',company='',origin=''}){
+async function openForm({blobs=[],name='',barcode='',cert='',chk='',note='',cat='',edit=null,imgUrl='',shops=[],shopOther='',brand='',company='',origin=''}){
   const selShops=new Set(edit?.shops??shops);
   if(!blobs.length&&imgUrl&&!edit){try{const r=await fetch(imgUrl);if(r.ok)blobs=[await r.blob()];}catch(_){}}
   const many=blobs.length>1;
@@ -661,6 +675,8 @@ async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit
    <label for="fname">Product name${many?' (optional — same for all)':''}</label><input type="text" id="fname" value="${esc(edit?.name??name)}" placeholder="e.g. Gardenia white bread">
    ${many?'':`<label for="fbar">Barcodes (optional — separate several with commas)</label><input type="text" id="fbar" inputmode="numeric" value="${esc(edit?(edit.barcodes||[edit.barcode]).filter(Boolean).join(', '):barcode)}">`}
    <label for="fcert">Halal certification</label><select id="fcert">${opt(CERTS,edit?.cert??cert)}</select>
+   <div id="fchkw"${isChk(edit?.cert??cert)?'':' hidden'}><label for="fchk">Checked where, and what it said</label><input type="text" id="fchk" value="${esc(edit?.chk??chk)}" placeholder="e.g. Halal Japan app — HALAL LV2">
+   <p class="meta" style="margin:6px 0 0">This is not a certificate from a halal body. Halal Scan will show it as “checked elsewhere”, with today's date.</p></div>
    <label>Where sold (tap all that apply)</label><div class="chips" id="fshops" style="flex-wrap:wrap;overflow:visible">${SHOPS.map(x=>`<button type="button" class="chip" aria-pressed="${selShops.has(x)}" data-s="${esc(x)}">${esc(shopName(x))}</button>`).join('')}</div>
    <input type="text" id="fshop2" value="${esc(edit?.shopOther??shopOther)}" placeholder="Other shop or area, e.g. Sapporo Station">
    <details style="margin-top:12px"${(edit?.brand||edit?.company||edit?.origin||brand||company||origin)?' open':''}><summary><b>More details (optional)</b></summary>
@@ -674,12 +690,14 @@ async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit
   sheet.hidden=false;$('#fcat').focus();
   $('#fshops').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');});
   $('#fcancel').addEventListener('click',closeSheet);
+  $('#fcert').addEventListener('change',()=>{$('#fchkw').hidden=!isChk($('#fcert').value);});
   $('#fsave').addEventListener('click',async()=>{
     const catv=$('#fcat').value;if(!catv){$('#ferr').textContent='Please choose a category.';$('#fcat').focus();return;}
     $('#fsave').disabled=true;$('#ferr').textContent='Saving…';
-    const base={cat:catv,name:$('#fname').value.trim(),cert:$('#fcert').value,note:$('#fnote').value.trim(),shops:[...$('#fshops').querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.s),shopOther:$('#fshop2').value.trim(),brand:$('#fbrand').value.trim(),company:$('#fco').value.trim(),origin:$('#forig').value.trim()};
+    const certv=$('#fcert').value;const base={cat:catv,name:$('#fname').value.trim(),cert:certv,chk:isChk(certv)?$('#fchk').value.trim():'',note:$('#fnote').value.trim(),shops:[...$('#fshops').querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.s),shopOther:$('#fshop2').value.trim(),brand:$('#fbrand').value.trim(),company:$('#fco').value.trim(),origin:$('#forig').value.trim()};
     const bars=($('#fbar')?.value||'').split(/[,\s]+/).map(x=>x.replace(/\D/g,'')).filter(Boolean);
     try{
+      if(isChk(certv)&&(!edit||edit.cert!==certv||edit.chk!==base.chk))base.chkAt=Date.now();
       if(edit){Object.assign(edit,base,{barcodes:bars,barcode:bars[0]||'',upd:Date.now()});await dbPut(edit);}
       else{const src=blobs.length?blobs:[null];let n=0;
         for(const b of src){n++;const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),at:Date.now()+n,...base,
@@ -689,6 +707,7 @@ async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit
           await dbPut(it);}}
       closeSheet();await loadMine();
       const o=$('#offerSave');if(o)o.closest('.card').innerHTML='<b style="color:var(--ok)">Saved to My List ✓</b>';
+      const oc=$('#offerChk');if(oc){oc.closest('.card').remove();const bc=$('#code').value.replace(/\D/g,'');if(bc)showMine({barcode:bc,keep:true});}
       if(!edit&&$('#v-mine').hidden)status('Saved to My List ✓');
     }catch(err){$('#ferr').textContent='Couldn’t save on this phone (storage may be full or blocked).';$('#fsave').disabled=false;}
   });
@@ -698,9 +717,9 @@ function viewItem(it){
   const sec=(t,h)=>h?`<div class="dsec"><div class="dlab">${t}</div>${h}</div>`:'';
   const chips=(arr,cls)=>arr.length?`<div class="dchips">${arr.map(x=>`<span class="dchip ${cls||''}">${esc(x)}</span>`).join('')}</div>`:'';
   sbox.innerHTML=`${it.img?'<img class="big" id="vimg" alt="">':''}
-   <div class="dban">✓ HALAL${it.cert?' · '+esc(it.cert):''}</div>
+   ${isChk(it.cert)?`<div class="dban chk2">✓ CHECKED ELSEWHERE</div>`:`<div class="dban">✓ HALAL${it.cert?' · '+esc(it.cert):''}</div>`}
    <h3 style="margin:12px 0 4px">${esc(it.name||it.cat)}</h3>
-   ${sec('Certified by',it.cert?`<div>${esc(it.cert)}</div>`:'')}
+   ${isChk(it.cert)?sec('Checked by',`<div>${esc(it.cert)}${it.chk?': <b>'+esc(it.chk)+'</b>':''}</div><div class="meta">${it.chkAt?'Checked '+new Date(it.chkAt).toLocaleDateString()+' · ':''}Not a certificate from a halal body.</div>`):sec('Certified by',it.cert?`<div>${esc(it.cert)}</div>`:'')}
    ${sec('Barcodes',chips(bars,'g'))}
    ${sec('Category',chips([it.cat]))}
    ${sec('Brand',it.brand?`<div>${esc(it.brand)}</div>`:'')}
