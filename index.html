@@ -387,7 +387,7 @@ function render(r){
   $('#result').innerHTML=`<div class="card">
    <div class="verdict ${v[0]}"><div class="seal">${v[1]}</div><div><h2>${v[2]}</h2><p>${v[3]}</p></div></div>
    ${r.name?`<div class="prod">${/^https:\/\//.test(r.img||'')?`<img src="${esc(r.img)}" alt="">`:''}<h3 style="margin:0">${esc(r.name)}</h3></div>`:''}
-   ${r.barcode?`<p class="meta">Barcode ${esc(r.barcode)} · <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(r.barcode)}">Look up on Open Food Facts</a></p>`:''}
+   ${r.barcode?`<p class="meta">Barcode ${esc(r.barcode)} · <a href="https://${/^4[59]/.test(r.barcode)?'jp':'world'}.openfoodfacts.org/product/${encodeURIComponent(r.barcode)}" target="_blank" rel="noopener">Look up on Open Food Facts${/^4[59]/.test(r.barcode)?' Japan':''}</a></p>`:''}
    ${r.logo&&st!=='halal_cert'?`<p class="meta">Halal logo seen: ${esc(r.logo)}</p>`:''}
    ${r.note?`<p class="meta">${esc(r.note)}</p>`:''}${r.ocr?`<div class="row"><button class="btn" id="fix">Text wrong? Fix &amp; re-check</button></div>`:''}${r.ai?`<h3>Claude's note</h3><p class="meta">${esc(r.ai)}</p>`:''}
    <h3>Ingredients checked</h3>${items||'<p class="meta">None flagged.</p>'}
@@ -424,6 +424,7 @@ const JAPPS=[
 const JREFS=[
  {ic:'JHA',n:'Japan Halal Association — certified list',d:'Official list of companies and products certified by NPO Japan Halal Association (Osaka, JAKIM-approved). Check scope notes, e.g. some items are certified for one factory only.',u:'https://jhalal.com/en/halal-cert-en/halalco_list-en'},
  {ic:'MK',n:'Mustakshif — products in Japan',d:'Searchable list of products sold in Japan, by category, brand and name.',u:'https://www.mustakshif.com/list-of-products/list-of-products-in-japan'},
+ {ic:'OFF',n:'Open Food Facts Japan',d:'Free, open database of Japanese products with ingredient lists — the one Halal Scan looks barcodes up in. Search by name, or add a missing product.',u:'https://jp.openfoodfacts.org/'},
  {ic:'IG',n:'Instagram — Japan halal products (1)',d:'Saved Instagram post.',u:'https://www.instagram.com/p/DX1OEHtD132/'},
  {ic:'IG',n:'Instagram — Japan halal products (2)',d:'Saved Instagram post.',u:'https://www.instagram.com/p/DXUPFC5Dxyj/'}];
 $('#jrefs').innerHTML=JREFS.map(a=>`<div class="japp"><span class="ic">${a.ic}</span><div><b>${a.n}</b><span class="meta" style="display:block">${a.d}</span></div><a class="btn" href="${a.u}" target="_blank" rel="noopener">Open</a></div>`).join('');
@@ -477,12 +478,15 @@ async function lookup(code,keepBlob){
   if(!keepBlob)lastScan={blob:null};
   status('Looking up '+code+'…');
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,brands,ingredients_text,ingredients_text_en,ingredients_text_ms,labels_tags,image_front_small_url');
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,product_name_ja,brands,ingredients_text,ingredients_text_en,ingredients_text_ja,ingredients_text_ms,labels_tags,image_front_small_url');
     const j=await r.json();
     if(j.status!==1||!j.product){status('');notFound(code);showMine({barcode:code});return;}
     const p=j.product;
-    const name=[p.product_name_en||p.product_name,p.brands].filter(Boolean).join(' · ');
-    const text=(p.ingredients_text_en||p.ingredients_text||p.ingredients_text_ms||'').trim();
+    const jp=/^4[59]/.test(code);
+    const name=[p.product_name_en||p.product_name||p.product_name_ja,p.product_name_ja&&p.product_name_ja!==(p.product_name_en||p.product_name)?p.product_name_ja:'',p.brands].filter(Boolean).join(' · ');
+    // Check English and Japanese ingredient lists together so Japanese-only items are not missed
+    const parts=[p.ingredients_text_en,p.ingredients_text,p.ingredients_text_ja,p.ingredients_text_ms].map(x=>(x||'').trim()).filter(Boolean);
+    const text=[...new Set(parts)].join('\n');
     const logo=(p.labels_tags||[]).some(t=>/halal/.test(t))?'Halal label listed on Open Food Facts':'';
     const found=text?analyse(text):[];
     status('');
@@ -495,7 +499,7 @@ async function lookup(code,keepBlob){
 function notFound(code,name){
   $('#result').innerHTML=`<div class="card"><div class="verdict v-warn"><div class="seal">NOT FOUND</div><div><h2>${name?esc(name):'Product not in database'}</h2><p>No ingredient list for barcode ${esc(code)}. Type the ingredients from the pack instead.</p></div></div>
    <div class="row"><button class="btn pri" id="toType">Type ingredients</button></div>
-   <p class="meta">Japanese product? Check the <a href="https://jhalal.com/en/halal-cert-en/halalco_list-en" target="_blank" rel="noopener">Japan Halal Association list</a> or <a href="https://www.mustakshif.com/list-of-products/list-of-products-in-japan" target="_blank" rel="noopener">Mustakshif Japan list</a>. You can also add it at <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(code)}">Open Food Facts</a> to help others.</p></div>`;
+   <p class="meta">Japanese product? Check the <a href="https://jhalal.com/en/halal-cert-en/halalco_list-en" target="_blank" rel="noopener">Japan Halal Association list</a> or <a href="https://www.mustakshif.com/list-of-products/list-of-products-in-japan" target="_blank" rel="noopener">Mustakshif Japan list</a>. You can also add it at <a href="https://${/^4[59]/.test(code)?'jp':'world'}.openfoodfacts.org/product/${encodeURIComponent(code)}" target="_blank" rel="noopener">Open Food Facts${/^4[59]/.test(code)?' Japan':''}</a> to help others.</p></div>`;
   $('#toType').addEventListener('click',()=>$('#tab-type').click());
 }
 
@@ -558,7 +562,7 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='9';
+const APP_VERSION='10';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
