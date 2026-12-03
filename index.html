@@ -161,7 +161,7 @@ a{color:var(--g)}
         <button class="btn pri" id="madd" style="flex:none">+ Add photos</button>
       </div>
       <p class="meta">Add screenshots or photos of halal products. When you scan something that matches, it shows up. Saved on this phone only.</p>
-      <input type="search" id="mq" placeholder="Search my list">
+      <input type="search" id="mq" placeholder="Search my list — name, shop (e.g. Lawson)">
       <div class="chips" id="mcats"></div>
       <div class="grid" id="mgrid"></div>
       <div class="row"><button class="btn" id="mexp">Back up / share list</button><button class="btn" id="mimp">Import list</button></div>
@@ -389,6 +389,7 @@ function render(r){
    ${r.name?`<div class="prod">${/^https:\/\//.test(r.img||'')?`<img src="${esc(r.img)}" alt="">`:''}<h3 style="margin:0">${esc(r.name)}</h3></div>`:''}
    ${r.barcode?`<p class="meta">Barcode ${esc(r.barcode)} · <a href="https://${/^4[59]/.test(r.barcode)?'jp':'world'}.openfoodfacts.org/product/${encodeURIComponent(r.barcode)}" target="_blank" rel="noopener">Look up on Open Food Facts${/^4[59]/.test(r.barcode)?' Japan':''}</a></p>`:''}
    ${r.logo&&st!=='halal_cert'?`<p class="meta">Halal logo seen: ${esc(r.logo)}</p>`:''}
+   ${r.stores&&r.stores.length?`<p class="meta">🛒 Sold at (Open Food Facts): <b>${r.stores.map(esc).join(', ')}</b></p>`:''}
    ${r.note?`<p class="meta">${esc(r.note)}</p>`:''}${r.ocr?`<div class="row"><button class="btn" id="fix">Text wrong? Fix &amp; re-check</button></div>`:''}${r.ai?`<h3>Claude's note</h3><p class="meta">${esc(r.ai)}</p>`:''}
    <h3>Ingredients checked</h3>${items||'<p class="meta">None flagged.</p>'}
    ${r.text?`<h3>Ingredients read</h3><div class="ingr">${highlight(r.text,r.found)}</div>`:''}
@@ -396,7 +397,7 @@ function render(r){
   if((st==='halal'||st==='halal_cert')&&!r.noOffer){const c=document.createElement('div');c.className='card';
     c.innerHTML='<b>Looks halal. Save to My List?</b><p class="meta" style="margin:4px 0 0">You choose the category before anything is saved.</p><div class="row"><button class="btn pri" id="offerSave">Save to My List</button><button class="btn" id="offerNo">No thanks</button></div>';
     $('#result').appendChild(c);
-    c.querySelector('#offerSave').addEventListener('click',()=>openForm({name:r.name&&r.name!=='Label photo'?r.name:'',barcode:r.barcode||'',cert:r.logo?'Halal logo on pack':'',blobs:lastScan.blob?[lastScan.blob]:[],imgUrl:r.img||''}));
+    c.querySelector('#offerSave').addEventListener('click',()=>openForm({shops:(r.stores||[]).filter(x=>SHOPS.includes(x)),shopOther:(r.stores||[]).filter(x=>!SHOPS.includes(x)).join(', '),name:r.name&&r.name!=='Label photo'?r.name:'',barcode:r.barcode||'',cert:r.logo?'Halal logo on pack':'',blobs:lastScan.blob?[lastScan.blob]:[],imgUrl:r.img||''}));
     c.querySelector('#offerNo').addEventListener('click',()=>c.remove());}
   const fx=$('#fix');if(fx)fx.addEventListener('click',()=>{$('#txt').value=r.text;$('#tab-type').click();$('#txt').focus();});
   $('#result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
@@ -478,7 +479,7 @@ async function lookup(code,keepBlob){
   if(!keepBlob)lastScan={blob:null};
   status('Looking up '+code+'…');
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,product_name_ja,brands,ingredients_text,ingredients_text_en,ingredients_text_ja,ingredients_text_ms,labels_tags,image_front_small_url');
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,product_name_ja,brands,ingredients_text,ingredients_text_en,ingredients_text_ja,ingredients_text_ms,labels_tags,image_front_small_url,stores,stores_tags,countries_tags');
     const j=await r.json();
     if(j.status!==1||!j.product){status('');notFound(code);showMine({barcode:code});return;}
     const p=j.product;
@@ -491,7 +492,8 @@ async function lookup(code,keepBlob){
     const found=text?analyse(text):[];
     status('');
     if(!text&&!logo){notFound(code,name);showMine({barcode:code,text:name});return;}
-    render({name,text,found,status:worst(found),barcode:code,logo,img:p.image_front_small_url||''});
+    const stores=(p.stores||'').split(',').map(x=>x.trim()).filter(Boolean);
+    render({name,text,found,status:worst(found),barcode:code,logo,img:p.image_front_small_url||'',stores});
     showMine({barcode:code,text:name});
   }catch(e){status('No internet connection, or the lookup failed. Try again, or paste the ingredients in the Type tab.');$('#result').innerHTML='';showMine({barcode:code});}
   finally{busy=false;}
@@ -562,13 +564,14 @@ async function prep(f){
   x.putImageData(d,0,0);return c;
 }
 // Auto-update: if a newer version is published, reload once to get it
-const APP_VERSION='10';
+const APP_VERSION='11';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();
   if(v&&v!==APP_VERSION){let k='halalscan.reloaded.'+v,done=false;try{done=sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(_){}
   if(!done)location.reload();}}).catch(()=>{});
 
 // ================= My Halal List (stored on this phone in IndexedDB) =================
 const CATS=['Bread & Bakery','Milk & Dairy','Ice Cream','Fish & Seafood','Rice & Noodles','Meat & Chicken','Snacks & Sweets','Drinks','Sauces & Seasoning','Frozen Food','Baby Food','Other'];
+const SHOPS=['7-Eleven','FamilyMart','Lawson','Don Quijote','AEON','Daiso','Gyomu Super','Seijo Ishii','Kaldi','Life','Ito-Yokado','Supermarket','Airport'];
 const CERTS=['','MUIB Brunei','JAKIM Malaysia','MUIS Singapore','MUI Indonesia','Japan halal body','Halal logo on pack','Other'];
 let mItems=[],mCat='All',dbp=null;
 function db(){return dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('halalscan',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e)}}));}
@@ -607,7 +610,7 @@ async function showMine({barcode='',sigs=null,text='',keep=false}){
   const old=$('#mineHit');if(old)old.remove();
   if(!hits.length)return 0;
   const c=document.createElement('div');c.className='card mine';c.id='mineHit';
-  c.innerHTML=`<h3 style="margin-top:0;color:var(--ok)">✓ Found in My Halal List (${hits.length})</h3><div class="grid">${hits.slice(0,6).map((h,i)=>`<button class="pc" data-i="${i}"><img alt="" data-k="${esc(h.it.id)}"><div><b>${esc(h.it.name||h.it.cat)}</b><span>${esc(h.it.cat)} · ${esc(h.why)}</span></div></button>`).join('')}</div>
+  c.innerHTML=`<h3 style="margin-top:0;color:var(--ok)">✓ Found in My Halal List (${hits.length})</h3><div class="grid">${hits.slice(0,6).map((h,i)=>`<button class="pc" data-i="${i}"><img alt="" data-k="${esc(h.it.id)}"><div><b>${esc(h.it.name||h.it.cat)}</b><span>${esc(h.it.cat)} · ${esc(h.why)}${h.it.shops&&h.it.shops.length?' · 🛒 '+esc(h.it.shops.join(', ')):''}</span></div></button>`).join('')}</div>
    <p class="meta">“Looks like” matches are a guide — check it's the same product and size.</p>`;
   const res=$('#result');res.prepend(c);
   c.querySelectorAll('img[data-k]').forEach(im=>{const it=mItems.find(x=>x.id===im.dataset.k);if(it&&it.img)im.src=URL.createObjectURL(it.img);});
@@ -621,7 +624,7 @@ function drawMine(){
   const cats=['All',...CATS.filter(c=>counts[c])];if(!cats.includes(mCat))mCat='All';
   $('#mcats').innerHTML=cats.map(c=>`<button class="chip" aria-pressed="${c===mCat}" data-c="${esc(c)}">${esc(c)}${c==='All'?'':' '+counts[c]}</button>`).join('');
   const q=$('#mq').value.trim().toLowerCase();
-  const list=mItems.filter(it=>(mCat==='All'||it.cat===mCat)&&(!q||((it.name||'')+' '+it.cat+' '+(it.barcode||'')+' '+(it.cert||'')+' '+(it.note||'')).toLowerCase().includes(q)));
+  const list=mItems.filter(it=>(mCat==='All'||it.cat===mCat)&&(!q||((it.name||'')+' '+it.cat+' '+(it.barcode||'')+' '+(it.cert||'')+' '+(it.note||'')+' '+(it.shops||[]).join(' ')+' '+(it.shopOther||'')).toLowerCase().includes(q)));
   $('#mgrid').querySelectorAll('img').forEach(i=>i.src&&URL.revokeObjectURL(i.src));
   $('#mgrid').innerHTML=list.length?list.map((it,i)=>`<button class="pc" data-i="${i}">${it.img?'<img alt="">':`<span class="noimg">${esc((it.cat||'?')[0])}</span>`}<div><b>${esc(it.name||it.cat)}</b><span>${esc(it.cat)}${it.cert?' · '+esc(it.cert):''}</span></div></button>`).join('')
    :`<p class="meta" style="grid-column:1/-1">${mItems.length?'Nothing here yet.':'Your list is empty. Tap “+ Add photos” to add screenshots of halal products.'}</p>`;
@@ -639,7 +642,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)close
 const opt=(arr,v)=>arr.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x||'None / not sure')}</option>`).join('');
 
 // Add or edit form. Nothing is saved until the person taps Save.
-async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit=null,imgUrl=''}){
+async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit=null,imgUrl='',shops=[],shopOther=''}){
+  const selShops=new Set(edit?.shops??shops);
   if(!blobs.length&&imgUrl&&!edit){try{const r=await fetch(imgUrl);if(r.ok)blobs=[await r.blob()];}catch(_){}}
   const many=blobs.length>1;
   sbox.innerHTML=`<h3>${edit?'Edit product':many?'Add '+blobs.length+' products':'Save to My List'}</h3>
@@ -648,16 +652,19 @@ async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit
    <label for="fname">Product name${many?' (optional — same for all)':''}</label><input type="text" id="fname" value="${esc(edit?.name??name)}" placeholder="e.g. Gardenia white bread">
    ${many?'':`<label for="fbar">Barcode (optional)</label><input type="text" id="fbar" inputmode="numeric" value="${esc(edit?.barcode??barcode)}">`}
    <label for="fcert">Halal certification</label><select id="fcert">${opt(CERTS,edit?.cert??cert)}</select>
+   <label>Where sold (tap all that apply)</label><div class="chips" id="fshops" style="flex-wrap:wrap;overflow:visible">${SHOPS.map(x=>`<button type="button" class="chip" aria-pressed="${selShops.has(x)}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+   <input type="text" id="fshop2" value="${esc(edit?.shopOther??shopOther)}" placeholder="Other shop or area, e.g. Sapporo Station">
    <label for="fnote">Note (optional)</label><input type="text" id="fnote" value="${esc(edit?.note??note)}" placeholder="e.g. Bought at Supasave, 600g pack">
    <p class="status" id="ferr"></p>
    <div class="row"><button class="btn" id="fcancel">Cancel</button><button class="btn pri" id="fsave">Save</button></div>`;
   const th=$('#fth');(edit?[edit.img].filter(Boolean):blobs).forEach(b=>{const i=new Image();i.src=URL.createObjectURL(b);i.alt='';th.appendChild(i);});
   sheet.hidden=false;$('#fcat').focus();
+  $('#fshops').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');});
   $('#fcancel').addEventListener('click',closeSheet);
   $('#fsave').addEventListener('click',async()=>{
     const catv=$('#fcat').value;if(!catv){$('#ferr').textContent='Please choose a category.';$('#fcat').focus();return;}
     $('#fsave').disabled=true;$('#ferr').textContent='Saving…';
-    const base={cat:catv,name:$('#fname').value.trim(),cert:$('#fcert').value,note:$('#fnote').value.trim()};
+    const base={cat:catv,name:$('#fname').value.trim(),cert:$('#fcert').value,note:$('#fnote').value.trim(),shops:[...$('#fshops').querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.s),shopOther:$('#fshop2').value.trim()};
     try{
       if(edit){Object.assign(edit,base,{barcode:($('#fbar')?.value||'').replace(/\D/g,'')});await dbPut(edit);}
       else{const src=blobs.length?blobs:[null];let n=0;
@@ -675,6 +682,7 @@ async function openForm({blobs=[],name='',barcode='',cert='',note='',cat='',edit
 function viewItem(it){
   sbox.innerHTML=`${it.img?'<img class="big" id="vimg" alt="">':''}<h3 style="margin:12px 0 4px">${esc(it.name||it.cat)}</h3>
    <p class="meta" style="margin:0">${esc(it.cat)}${it.cert?' · Halal: '+esc(it.cert):''}${it.barcode?' · Barcode '+esc(it.barcode):''}</p>
+   ${(it.shops&&it.shops.length)||it.shopOther?`<p>🛒 <b>Sold at:</b> ${esc([...(it.shops||[]),it.shopOther].filter(Boolean).join(', '))}</p>`:''}
    ${it.note?`<p>${esc(it.note)}</p>`:''}<p class="meta">Added ${new Date(it.at).toLocaleDateString()}</p>
    <div class="row"><button class="btn" id="vclose">Close</button><button class="btn" id="vedit">Edit</button><button class="btn danger" id="vdel">Delete</button></div>`;
   if(it.img)$('#vimg').src=URL.createObjectURL(it.img);
